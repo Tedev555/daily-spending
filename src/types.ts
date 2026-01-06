@@ -7,6 +7,7 @@ export interface Transaction {
   description: string;
   date: string;
   category?: string;
+  tags?: string[];
 }
 
 export interface TransactionSummary {

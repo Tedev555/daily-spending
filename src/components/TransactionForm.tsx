@@ -2,12 +2,12 @@ import { useState } from 'react';
 import { TransactionType } from '../types';
 
 interface TransactionFormProps {
-  onSubmit: (type: TransactionType, amount: number, description: string, category: string, date: string) => void;
+  onSubmit: (type: TransactionType, amount: number, description: string, category: string, date: string, tags: string[]) => void;
 }
 
 const categories = {
   income: ['Salary', 'Freelance', 'Investment', 'Gift', 'Other'],
-  spending: ['Food', 'Transport', 'Shopping', 'Wife', 'Bills', 'Entertainment', 'Health', 'Housing', 'Utilities', 'Education', 'Travel', 'Personal Care', 'Subscriptions', 'Insurance', 'Taxes', 'Charity', 'Pets', 'Hobbies', 'Other'],
+  spending: ['Food', 'Transport', 'Shopping', 'Wife', 'Bills', 'Alcohol', 'Entertainment', 'Health', 'Housing', 'Utilities', 'Education', 'Travel', 'Personal Care', 'Subscriptions', 'Insurance', 'Taxes', 'Charity', 'Pets', 'Hobbies', 'Other'],
 };
 
 const getTodayDate = (): string => {
@@ -24,6 +24,8 @@ export default function TransactionForm({ onSubmit }: TransactionFormProps) {
   const [description, setDescription] = useState('');
   const [category, setCategory] = useState('');
   const [date, setDate] = useState<string>(getTodayDate());
+  const [tags, setTags] = useState<string[]>([]);
+  const [tagInput, setTagInput] = useState('');
 
   const formatAmount = (value: string): string => {
     // Remove all non-digit characters except decimal point
@@ -53,14 +55,35 @@ export default function TransactionForm({ onSubmit }: TransactionFormProps) {
     setAmount(formatted);
   };
 
+  const handleAddTag = (e: React.KeyboardEvent<HTMLInputElement> | React.MouseEvent) => {
+    e.preventDefault();
+    const trimmedTag = tagInput.trim();
+    if (trimmedTag && !tags.includes(trimmedTag)) {
+      setTags([...tags, trimmedTag]);
+      setTagInput('');
+    }
+  };
+
+  const handleRemoveTag = (tagToRemove: string) => {
+    setTags(tags.filter(tag => tag !== tagToRemove));
+  };
+
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     const numAmount = parseAmount(amount);
     if (numAmount > 0 && description.trim()) {
-      onSubmit(type, numAmount, description.trim(), category || 'Other', date);
+      // Add any remaining tag input before submitting
+      const finalTags = [...tags];
+      const trimmedTag = tagInput.trim();
+      if (trimmedTag && !finalTags.includes(trimmedTag)) {
+        finalTags.push(trimmedTag);
+      }
+      onSubmit(type, numAmount, description.trim(), category || 'Other', date, finalTags);
       setAmount('');
       setDescription('');
       setCategory('');
+      setTags([]);
+      setTagInput('');
       setDate(getTodayDate());
     }
   };
@@ -136,6 +159,49 @@ export default function TransactionForm({ onSubmit }: TransactionFormProps) {
             </option>
           ))}
         </select>
+      </div>
+
+      <div className="form-group">
+        <label htmlFor="tag">Tags</label>
+        <div className="tag-input-container">
+          <input
+            id="tag"
+            type="text"
+            value={tagInput}
+            onChange={(e) => setTagInput(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') {
+                handleAddTag(e);
+              }
+            }}
+            placeholder="Enter tag and press Enter (optional)"
+          />
+          <button
+            type="button"
+            className="add-tag-btn"
+            onClick={handleAddTag}
+            disabled={!tagInput.trim()}
+          >
+            Add
+          </button>
+        </div>
+        {tags.length > 0 && (
+          <div className="tags-list">
+            {tags.map((tag) => (
+              <span key={tag} className="tag-item">
+                {tag}
+                <button
+                  type="button"
+                  className="tag-remove"
+                  onClick={() => handleRemoveTag(tag)}
+                  aria-label={`Remove tag ${tag}`}
+                >
+                  ×
+                </button>
+              </span>
+            ))}
+          </div>
+        )}
       </div>
 
       <button type="submit" className="submit-btn">

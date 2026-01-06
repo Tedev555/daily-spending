@@ -28,7 +28,8 @@ function App() {
     amount: number,
     description: string,
     category: string,
-    date: string
+    date: string,
+    tags: string[]
   ) => {
     const newTransaction: Transaction = {
       id: Date.now().toString() + Math.random().toString(36).substr(2, 9),
@@ -37,6 +38,7 @@ function App() {
       description,
       category,
       date: new Date(date).toISOString(),
+      tags: tags.length > 0 ? tags : undefined,
     };
     setTransactions([...transactions, newTransaction]);
   };

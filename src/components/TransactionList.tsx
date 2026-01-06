@@ -53,6 +53,13 @@ export default function TransactionList({ transactions, onDelete }: TransactionL
                 {transaction.category && (
                   <span className="transaction-category">{transaction.category}</span>
                 )}
+                {transaction.tags && transaction.tags.length > 0 && (
+                  <div className="transaction-tags">
+                    {transaction.tags.map((tag) => (
+                      <span key={tag} className="transaction-tag">{tag}</span>
+                    ))}
+                  </div>
+                )}
                 <span className="transaction-date">{formatDate(transaction.date)}</span>
               </div>
             </div>
