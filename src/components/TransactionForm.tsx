@@ -16,9 +16,37 @@ export default function TransactionForm({ onSubmit }: TransactionFormProps) {
   const [description, setDescription] = useState('');
   const [category, setCategory] = useState('');
 
+  const formatAmount = (value: string): string => {
+    // Remove all non-digit characters except decimal point
+    const numericValue = value.replace(/[^\d.]/g, '');
+
+    // Prevent multiple decimal points
+    const parts = numericValue.split('.');
+    if (parts.length > 2) {
+      return parts[0] + '.' + parts.slice(1).join('');
+    }
+
+    // Format with thousand separators
+    if (parts[0]) {
+      const integerPart = parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+      return parts.length > 1 ? `${integerPart}.${parts[1]}` : integerPart;
+    }
+
+    return numericValue;
+  };
+
+  const parseAmount = (value: string): number => {
+    return parseFloat(value.replace(/,/g, '')) || 0;
+  };
+
+  const handleAmountChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const formatted = formatAmount(e.target.value);
+    setAmount(formatted);
+  };
+
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    const numAmount = parseFloat(amount);
+    const numAmount = parseAmount(amount);
     if (numAmount > 0 && description.trim()) {
       onSubmit(type, numAmount, description.trim(), category || 'Other');
       setAmount('');
@@ -53,11 +81,9 @@ export default function TransactionForm({ onSubmit }: TransactionFormProps) {
         <label htmlFor="amount">Amount</label>
         <input
           id="amount"
-          type="number"
-          step="0.01"
-          min="0.01"
+          type="text"
           value={amount}
-          onChange={(e) => setAmount(e.target.value)}
+          onChange={handleAmountChange}
           placeholder="0.00"
           required
         />
