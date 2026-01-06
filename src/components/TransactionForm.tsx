@@ -7,7 +7,7 @@ interface TransactionFormProps {
 
 const categories = {
   income: ['Salary', 'Freelance', 'Investment', 'Gift', 'Other'],
-  spending: ['Food', 'Transport', 'Shopping', 'Bills', 'Entertainment', 'Health', 'Other'],
+  spending: ['Food', 'Transport', 'Shopping', 'Wife', 'Bills', 'Entertainment', 'Health', 'Housing', 'Utilities', 'Education', 'Travel', 'Personal Care', 'Subscriptions', 'Insurance', 'Taxes', 'Charity', 'Pets', 'Hobbies', 'Other'],
 };
 
 const getTodayDate = (): string => {
