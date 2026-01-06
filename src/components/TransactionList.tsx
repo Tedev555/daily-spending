@@ -23,7 +23,8 @@ export default function TransactionList({ transactions, onDelete, onEdit }: Tran
     }).format(amount);
   };
 
-  if (transactions.length === 0) {
+  // Handle null or undefined transactions
+  if (!transactions || transactions.length === 0) {
     return (
       <div className="empty-state">
         <p>No transactions yet. Add your first income or spending!</p>

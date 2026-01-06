@@ -1,30 +1,51 @@
-import { useState, useEffect, useRef } from 'react';
-import { Transaction } from './types';
-import { saveTransactions, loadTransactions } from './utils/storage';
-import { calculateSummary } from './utils/calculations';
+import { useState, useEffect } from 'react';
+import { Transaction, TransactionSummary } from './types';
+import { api, ApiError } from './utils/api';
 import TransactionForm from './components/TransactionForm';
 import TransactionList from './components/TransactionList';
 import SummaryCard from './components/SummaryCard';
 
 function App() {
   const [transactions, setTransactions] = useState<Transaction[]>([]);
+  const [summary, setSummary] = useState<TransactionSummary>({
+    totalIncome: 0,
+    totalSpending: 0,
+    balance: 0,
+  });
   const [editingTransaction, setEditingTransaction] = useState<Transaction | null>(null);
-  const isInitialMount = useRef(true);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
 
+  // Load transactions and summary on mount
   useEffect(() => {
-    const loaded = loadTransactions();
-    setTransactions(loaded);
+    loadData();
   }, []);
 
-  useEffect(() => {
-    // Skip saving on initial mount to prevent overwriting loaded data
-    if (isInitialMount.current) {
-      isInitialMount.current = false;
-      return;
+  const loadData = async () => {
+    try {
+      setLoading(true);
+      setError(null);
+      const [transactionsData, summaryData] = await Promise.all([
+        api.getTransactions(),
+        api.getSummary(),
+      ]);
+      // Ensure transactions is always an array
+      setTransactions(Array.isArray(transactionsData) ? transactionsData : []);
+      setSummary(summaryData);
+    } catch (err) {
+      const message = err instanceof ApiError 
+        ? `Failed to load data: ${err.message}` 
+        : 'Failed to load data. Please check if the API server is running.';
+      setError(message);
+      console.error('Error loading data:', err);
+      // Ensure transactions is always an array even on error
+      setTransactions([]);
+    } finally {
+      setLoading(false);
     }
-    saveTransactions(transactions);
-  }, [transactions]);
-  const handleAddTransaction = (
+  };
+
+  const handleAddTransaction = async (
     type: 'income' | 'spending',
     amount: number,
     description: string,
@@ -32,19 +53,30 @@ function App() {
     date: string,
     tags: string[]
   ) => {
-    const newTransaction: Transaction = {
-      id: Date.now().toString() + Math.random().toString(36).substr(2, 9),
-      type,
-      amount,
-      description,
-      category,
-      date: new Date(date).toISOString(),
-      tags: tags.length > 0 ? tags : undefined,
-    };
-    setTransactions([...transactions, newTransaction]);
+    try {
+      setError(null);
+      const newTransaction = await api.createTransaction({
+        type,
+        amount,
+        description,
+        date,
+        category: category || undefined,
+        tags: tags.length > 0 ? tags : undefined,
+      });
+      setTransactions([...transactions, newTransaction]);
+      // Reload summary to get updated totals
+      const summaryData = await api.getSummary();
+      setSummary(summaryData);
+    } catch (err) {
+      const message = err instanceof ApiError 
+        ? `Failed to create transaction: ${err.message}` 
+        : 'Failed to create transaction';
+      setError(message);
+      console.error('Error creating transaction:', err);
+    }
   };
 
-  const handleEditTransaction = (
+  const handleEditTransaction = async (
     type: 'income' | 'spending',
     amount: number,
     description: string,
@@ -54,17 +86,28 @@ function App() {
   ) => {
     if (!editingTransaction) return;
 
-    const updatedTransaction: Transaction = {
-      ...editingTransaction,
-      type,
-      amount,
-      description,
-      category,
-      date: new Date(date).toISOString(),
-      tags: tags.length > 0 ? tags : undefined,
-    };
-    setTransactions(transactions.map(t => t.id === editingTransaction.id ? updatedTransaction : t));
-    setEditingTransaction(null);
+    try {
+      setError(null);
+      const updatedTransaction = await api.updateTransaction(editingTransaction.id, {
+        type,
+        amount,
+        description,
+        date,
+        category: category || undefined,
+        tags: tags.length > 0 ? tags : undefined,
+      });
+      setTransactions(transactions.map(t => t.id === editingTransaction.id ? updatedTransaction : t));
+      setEditingTransaction(null);
+      // Reload summary to get updated totals
+      const summaryData = await api.getSummary();
+      setSummary(summaryData);
+    } catch (err) {
+      const message = err instanceof ApiError 
+        ? `Failed to update transaction: ${err.message}` 
+        : 'Failed to update transaction';
+      setError(message);
+      console.error('Error updating transaction:', err);
+    }
   };
 
   const handleStartEdit = (transaction: Transaction) => {
@@ -75,11 +118,38 @@ function App() {
     setEditingTransaction(null);
   };
 
-  const handleDeleteTransaction = (id: string) => {
-    setTransactions(transactions.filter(t => t.id !== id));
+  const handleDeleteTransaction = async (id: string) => {
+    try {
+      setError(null);
+      await api.deleteTransaction(id);
+      setTransactions(transactions.filter(t => t.id !== id));
+      // Reload summary to get updated totals
+      const summaryData = await api.getSummary();
+      setSummary(summaryData);
+    } catch (err) {
+      const message = err instanceof ApiError 
+        ? `Failed to delete transaction: ${err.message}` 
+        : 'Failed to delete transaction';
+      setError(message);
+      console.error('Error deleting transaction:', err);
+    }
   };
 
-  const summary = calculateSummary(transactions);
+  if (loading) {
+    return (
+      <div className="app">
+        <header className="app-header">
+          <h1>Daily Spending Tracker</h1>
+          <p>Track your income and expenses</p>
+        </header>
+        <main className="app-main">
+          <div className="loading-state">
+            <p>Loading...</p>
+          </div>
+        </main>
+      </div>
+    );
+  }
 
   return (
     <div className="app">
@@ -89,6 +159,15 @@ function App() {
       </header>
 
       <main className="app-main">
+        {error && (
+          <div className="error-message">
+            <p>{error}</p>
+            <button onClick={loadData} className="retry-btn">
+              Retry
+            </button>
+          </div>
+        )}
+
         <SummaryCard summary={summary} />
 
         <div className="content-section">
@@ -98,6 +177,7 @@ function App() {
               onSubmit={editingTransaction ? handleEditTransaction : handleAddTransaction}
               initialTransaction={editingTransaction}
               onCancel={editingTransaction ? handleCancelEdit : undefined}
+              transactions={transactions}
             />
           </div>
 

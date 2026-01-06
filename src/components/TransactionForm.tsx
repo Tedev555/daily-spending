@@ -1,11 +1,11 @@
 import { useState, useEffect, useRef } from 'react';
 import { TransactionType, Transaction } from '../types';
-import { loadTransactions } from '../utils/storage';
 
 interface TransactionFormProps {
   onSubmit: (type: TransactionType, amount: number, description: string, category: string, date: string, tags: string[]) => void;
   initialTransaction?: Transaction | null;
   onCancel?: () => void;
+  transactions: Transaction[];
 }
 
 const categories = {
@@ -21,9 +21,8 @@ const getTodayDate = (): string => {
   return `${year}-${month}-${day}`;
 };
 
-// Get all unique tags from stored transactions
-const getAllUniqueTags = (): string[] => {
-  const transactions = loadTransactions();
+// Get all unique tags from transactions
+const getAllUniqueTags = (transactions: Transaction[]): string[] => {
   const allTags = new Set<string>();
   transactions.forEach(transaction => {
     if (transaction.tags && transaction.tags.length > 0) {
@@ -33,7 +32,7 @@ const getAllUniqueTags = (): string[] => {
   return Array.from(allTags).sort();
 };
 
-export default function TransactionForm({ onSubmit, initialTransaction, onCancel }: TransactionFormProps) {
+export default function TransactionForm({ onSubmit, initialTransaction, onCancel, transactions }: TransactionFormProps) {
   const [type, setType] = useState<TransactionType>('spending');
   const [amount, setAmount] = useState('');
   const [description, setDescription] = useState('');
@@ -75,7 +74,7 @@ export default function TransactionForm({ onSubmit, initialTransaction, onCancel
   // Update tag suggestions based on input
   useEffect(() => {
     if (tagInput.trim().length > 0) {
-      const allTags = getAllUniqueTags();
+      const allTags = getAllUniqueTags(transactions);
       const filtered = allTags.filter(tag =>
         tag.toLowerCase().includes(tagInput.toLowerCase()) &&
         !tags.includes(tag)
@@ -86,7 +85,7 @@ export default function TransactionForm({ onSubmit, initialTransaction, onCancel
       setTagSuggestions([]);
       setShowSuggestions(false);
     }
-  }, [tagInput, tags]);
+  }, [tagInput, tags, transactions]);
 
   // Close suggestions when clicking outside
   useEffect(() => {
