@@ -1,0 +1,72 @@
+import { Transaction } from '../types';
+
+interface TransactionListProps {
+  transactions: Transaction[];
+  onDelete: (id: string) => void;
+}
+
+export default function TransactionList({ transactions, onDelete }: TransactionListProps) {
+  const formatDate = (dateString: string) => {
+    const date = new Date(dateString);
+    return date.toLocaleDateString('en-US', {
+      year: 'numeric',
+      month: 'short',
+      day: 'numeric',
+    });
+  };
+
+  const formatAmount = (amount: number) => {
+    return new Intl.NumberFormat('en-US', {
+      style: 'currency',
+      currency: 'USD',
+    }).format(amount);
+  };
+
+  if (transactions.length === 0) {
+    return (
+      <div className="empty-state">
+        <p>No transactions yet. Add your first income or spending!</p>
+      </div>
+    );
+  }
+
+  // Sort transactions by date (newest first)
+  const sortedTransactions = [...transactions].sort(
+    (a, b) => new Date(b.date).getTime() - new Date(a.date).getTime()
+  );
+
+  return (
+    <div className="transaction-list">
+      <h2>Recent Transactions</h2>
+      <div className="transactions">
+        {sortedTransactions.map((transaction) => (
+          <div key={transaction.id} className={`transaction-item ${transaction.type}`}>
+            <div className="transaction-info">
+              <div className="transaction-header">
+                <span className="transaction-description">{transaction.description}</span>
+                <span className={`transaction-amount ${transaction.type}`}>
+                  {transaction.type === 'income' ? '+' : '-'}
+                  {formatAmount(transaction.amount)}
+                </span>
+              </div>
+              <div className="transaction-meta">
+                {transaction.category && (
+                  <span className="transaction-category">{transaction.category}</span>
+                )}
+                <span className="transaction-date">{formatDate(transaction.date)}</span>
+              </div>
+            </div>
+            <button
+              className="delete-btn"
+              onClick={() => onDelete(transaction.id)}
+              aria-label="Delete transaction"
+            >
+              ×
+            </button>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
