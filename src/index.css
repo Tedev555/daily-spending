@@ -36,8 +36,21 @@ body {
 }
 
 .app-header {
-  text-align: center;
   margin-bottom: 3rem;
+}
+
+.header-content {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 1rem;
+}
+
+.header-content > div {
+  text-align: center;
+  flex: 1;
+  min-width: 200px;
 }
 
 .app-header h1 {
@@ -50,6 +63,28 @@ body {
 .app-header p {
   font-size: 1.1rem;
   color: var(--text-secondary);
+}
+
+.export-btn {
+  padding: 0.75rem 1.5rem;
+  background: var(--primary-color);
+  color: white;
+  border: none;
+  border-radius: 8px;
+  font-size: 1rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.2s, transform 0.1s;
+  white-space: nowrap;
+}
+
+.export-btn:hover {
+  background: #4f46e5;
+  transform: translateY(-1px);
+}
+
+.export-btn:active {
+  transform: translateY(0);
 }
 
 .app-main {

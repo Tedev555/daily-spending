@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { Transaction, TransactionSummary } from './types';
 import { api, ApiError } from './utils/api';
+import { exportTransactionsAsJSON } from './utils/storage';
 import TransactionForm from './components/TransactionForm';
 import TransactionList from './components/TransactionList';
 import SummaryCard from './components/SummaryCard';
@@ -135,6 +136,15 @@ function App() {
     }
   };
 
+  const handleExportTransactions = () => {
+    try {
+      exportTransactionsAsJSON();
+    } catch (err) {
+      setError('Failed to export transactions');
+      console.error('Error exporting transactions:', err);
+    }
+  };
+
   if (loading) {
     return (
       <div className="app">
@@ -154,8 +164,15 @@ function App() {
   return (
     <div className="app">
       <header className="app-header">
-        <h1>Daily Spending Tracker</h1>
-        <p>Track your income and expenses</p>
+        <div className="header-content">
+          <div>
+            <h1>Daily Spending Tracker</h1>
+            <p>Track your income and expenses</p>
+          </div>
+          <button onClick={handleExportTransactions} className="export-btn">
+            Export JSON
+          </button>
+        </div>
       </header>
 
       <main className="app-main">
