@@ -383,6 +383,10 @@ body {
   font-size: 1.1rem;
 }
 
+.tag-input-wrapper {
+  position: relative;
+}
+
 .tag-input-container {
   display: flex;
   gap: 0.5rem;
@@ -390,6 +394,48 @@ body {
 
 .tag-input-container input {
   flex: 1;
+}
+
+.tag-suggestions {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  right: 0;
+  margin-top: 0.25rem;
+  background: var(--card-bg);
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+  box-shadow: var(--shadow-lg);
+  max-height: 200px;
+  overflow-y: auto;
+  z-index: 1000;
+  display: flex;
+  flex-direction: column;
+}
+
+.tag-suggestion-item {
+  padding: 0.75rem;
+  text-align: left;
+  background: transparent;
+  border: none;
+  border-bottom: 1px solid var(--border-color);
+  color: var(--text-primary);
+  font-size: 0.875rem;
+  cursor: pointer;
+  transition: background 0.2s;
+}
+
+.tag-suggestion-item:last-child {
+  border-bottom: none;
+}
+
+.tag-suggestion-item:hover {
+  background: var(--bg-color);
+}
+
+.tag-suggestion-item:focus {
+  outline: none;
+  background: var(--bg-color);
 }
 
 .add-tag-btn {

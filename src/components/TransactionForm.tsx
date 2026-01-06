@@ -1,5 +1,6 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { TransactionType, Transaction } from '../types';
+import { loadTransactions } from '../utils/storage';
 
 interface TransactionFormProps {
   onSubmit: (type: TransactionType, amount: number, description: string, category: string, date: string, tags: string[]) => void;
@@ -20,6 +21,18 @@ const getTodayDate = (): string => {
   return `${year}-${month}-${day}`;
 };
 
+// Get all unique tags from stored transactions
+const getAllUniqueTags = (): string[] => {
+  const transactions = loadTransactions();
+  const allTags = new Set<string>();
+  transactions.forEach(transaction => {
+    if (transaction.tags && transaction.tags.length > 0) {
+      transaction.tags.forEach(tag => allTags.add(tag));
+    }
+  });
+  return Array.from(allTags).sort();
+};
+
 export default function TransactionForm({ onSubmit, initialTransaction, onCancel }: TransactionFormProps) {
   const [type, setType] = useState<TransactionType>('spending');
   const [amount, setAmount] = useState('');
@@ -28,6 +41,10 @@ export default function TransactionForm({ onSubmit, initialTransaction, onCancel
   const [date, setDate] = useState<string>(getTodayDate());
   const [tags, setTags] = useState<string[]>([]);
   const [tagInput, setTagInput] = useState('');
+  const [tagSuggestions, setTagSuggestions] = useState<string[]>([]);
+  const [showSuggestions, setShowSuggestions] = useState(false);
+  const tagInputRef = useRef<HTMLInputElement>(null);
+  const suggestionsRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (initialTransaction) {
@@ -54,6 +71,41 @@ export default function TransactionForm({ onSubmit, initialTransaction, onCancel
       setTagInput('');
     }
   }, [initialTransaction]);
+
+  // Update tag suggestions based on input
+  useEffect(() => {
+    if (tagInput.trim().length > 0) {
+      const allTags = getAllUniqueTags();
+      const filtered = allTags.filter(tag =>
+        tag.toLowerCase().includes(tagInput.toLowerCase()) &&
+        !tags.includes(tag)
+      );
+      setTagSuggestions(filtered);
+      setShowSuggestions(filtered.length > 0);
+    } else {
+      setTagSuggestions([]);
+      setShowSuggestions(false);
+    }
+  }, [tagInput, tags]);
+
+  // Close suggestions when clicking outside
+  useEffect(() => {
+    const handleClickOutside = (event: MouseEvent) => {
+      if (
+        suggestionsRef.current &&
+        !suggestionsRef.current.contains(event.target as Node) &&
+        tagInputRef.current &&
+        !tagInputRef.current.contains(event.target as Node)
+      ) {
+        setShowSuggestions(false);
+      }
+    };
+
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+    };
+  }, []);
 
   const formatAmount = (value: string): string => {
     // Remove all non-digit characters except decimal point
@@ -83,13 +135,21 @@ export default function TransactionForm({ onSubmit, initialTransaction, onCancel
     setAmount(formatted);
   };
 
-  const handleAddTag = (e: React.KeyboardEvent<HTMLInputElement> | React.MouseEvent) => {
+  const handleAddTag = (e: React.KeyboardEvent<HTMLInputElement> | React.MouseEvent, tagToAdd?: string) => {
     e.preventDefault();
-    const trimmedTag = tagInput.trim();
+    const trimmedTag = (tagToAdd || tagInput.trim());
     if (trimmedTag && !tags.includes(trimmedTag)) {
       setTags([...tags, trimmedTag]);
       setTagInput('');
+      setShowSuggestions(false);
     }
+  };
+
+  const handleSelectSuggestion = (suggestion: string) => {
+    setTags([...tags, suggestion]);
+    setTagInput('');
+    setShowSuggestions(false);
+    tagInputRef.current?.focus();
   };
 
   const handleRemoveTag = (tagToRemove: string) => {
@@ -186,27 +246,56 @@ export default function TransactionForm({ onSubmit, initialTransaction, onCancel
 
       <div className="form-group">
         <label htmlFor="tag">Tags</label>
-        <div className="tag-input-container">
-          <input
-            id="tag"
-            type="text"
-            value={tagInput}
-            onChange={(e) => setTagInput(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter') {
-                handleAddTag(e);
-              }
-            }}
-            placeholder="Enter tag and press Enter (optional)"
-          />
-          <button
-            type="button"
-            className="add-tag-btn"
-            onClick={handleAddTag}
-            disabled={!tagInput.trim()}
-          >
-            Add
-          </button>
+        <div className="tag-input-wrapper">
+          <div className="tag-input-container">
+            <input
+              ref={tagInputRef}
+              id="tag"
+              type="text"
+              value={tagInput}
+              onChange={(e) => setTagInput(e.target.value)}
+              onFocus={() => {
+                if (tagSuggestions.length > 0) {
+                  setShowSuggestions(true);
+                }
+              }}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') {
+                  if (showSuggestions && tagSuggestions.length > 0) {
+                    // If suggestions are shown, select the first one
+                    handleSelectSuggestion(tagSuggestions[0]);
+                  } else {
+                    handleAddTag(e);
+                  }
+                } else if (e.key === 'Escape') {
+                  setShowSuggestions(false);
+                }
+              }}
+              placeholder="Enter tag and press Enter (optional)"
+            />
+            <button
+              type="button"
+              className="add-tag-btn"
+              onClick={handleAddTag}
+              disabled={!tagInput.trim()}
+            >
+              Add
+            </button>
+          </div>
+          {showSuggestions && tagSuggestions.length > 0 && (
+            <div ref={suggestionsRef} className="tag-suggestions">
+              {tagSuggestions.map((suggestion) => (
+                <button
+                  key={suggestion}
+                  type="button"
+                  className="tag-suggestion-item"
+                  onClick={() => handleSelectSuggestion(suggestion)}
+                >
+                  {suggestion}
+                </button>
+              ))}
+            </div>
+          )}
         </div>
         {tags.length > 0 && (
           <div className="tags-list">
