@@ -10,7 +10,7 @@ interface TransactionFormProps {
 
 const categories = {
   income: ['Salary', 'Freelance', 'Investment', 'Gift', 'Other'],
-  spending: ['Food', 'Transport', 'Shopping', 'Wife', 'Bills', 'Alcohol', 'Entertainment', 'Health', 'Housing', 'Utilities', 'Education', 'Travel', 'Personal Care', 'Subscriptions', 'Insurance', 'Taxes', 'Charity', 'Pets', 'Hobbies', 'Other'],
+  spending: ['Food', 'Transport', 'Shopping', 'Wife', 'Bills', 'Alcohol', 'Entertainment', 'Health', 'Housing', 'Utilities', 'Savings', 'Education', 'Travel', 'Personal Care', 'Subscriptions', 'Insurance', 'Taxes', 'Charity', 'Pets', 'Hobbies', 'Other'],
 };
 
 const getTodayDate = (): string => {
@@ -159,7 +159,7 @@ export default function TransactionForm({ onSubmit, initialTransaction, onCancel
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     const numAmount = parseAmount(amount);
-    if (numAmount > 0 && description.trim()) {
+    if (numAmount > 0) {
       // Add any remaining tag input before submitting
       const finalTags = [...tags];
       const trimmedTag = tagInput.trim();
@@ -223,8 +223,7 @@ export default function TransactionForm({ onSubmit, initialTransaction, onCancel
           type="text"
           value={description}
           onChange={(e) => setDescription(e.target.value)}
-          placeholder="Enter description"
-          required
+          placeholder="Enter description (optional)"
         />
       </div>
 
