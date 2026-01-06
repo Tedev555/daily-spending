@@ -215,6 +215,30 @@ body {
   transform: translateY(0);
 }
 
+.form-actions {
+  display: flex;
+  gap: 0.75rem;
+  align-items: center;
+}
+
+.cancel-btn {
+  padding: 0.875rem 1.5rem;
+  background: transparent;
+  color: var(--text-secondary);
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+  font-size: 1rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.cancel-btn:hover {
+  background: var(--bg-color);
+  border-color: var(--text-secondary);
+  color: var(--text-primary);
+}
+
 .transaction-list {
   display: flex;
   flex-direction: column;
@@ -302,6 +326,33 @@ body {
   color: var(--text-secondary);
 }
 
+.transaction-actions {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+  margin-left: 1rem;
+}
+
+.edit-btn {
+  width: 32px;
+  height: 32px;
+  border: none;
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 1.25rem;
+  cursor: pointer;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.2s;
+}
+
+.edit-btn:hover {
+  background: #dbeafe;
+  color: var(--primary-color);
+}
+
 .delete-btn {
   width: 32px;
   height: 32px;
@@ -315,7 +366,6 @@ body {
   align-items: center;
   justify-content: center;
   transition: all 0.2s;
-  margin-left: 1rem;
 }
 
 .delete-btn:hover {

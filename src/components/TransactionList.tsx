@@ -3,9 +3,10 @@ import { Transaction } from '../types';
 interface TransactionListProps {
   transactions: Transaction[];
   onDelete: (id: string) => void;
+  onEdit: (transaction: Transaction) => void;
 }
 
-export default function TransactionList({ transactions, onDelete }: TransactionListProps) {
+export default function TransactionList({ transactions, onDelete, onEdit }: TransactionListProps) {
   const formatDate = (dateString: string) => {
     const date = new Date(dateString);
     return date.toLocaleDateString('en-US', {
@@ -63,13 +64,22 @@ export default function TransactionList({ transactions, onDelete }: TransactionL
                 <span className="transaction-date">{formatDate(transaction.date)}</span>
               </div>
             </div>
-            <button
-              className="delete-btn"
-              onClick={() => onDelete(transaction.id)}
-              aria-label="Delete transaction"
-            >
-              ×
-            </button>
+            <div className="transaction-actions">
+              <button
+                className="edit-btn"
+                onClick={() => onEdit(transaction)}
+                aria-label="Edit transaction"
+              >
+                ✎
+              </button>
+              <button
+                className="delete-btn"
+                onClick={() => onDelete(transaction.id)}
+                aria-label="Delete transaction"
+              >
+                ×
+              </button>
+            </div>
           </div>
         ))}
       </div>

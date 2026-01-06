@@ -1,8 +1,10 @@
-import { useState } from 'react';
-import { TransactionType } from '../types';
+import { useState, useEffect } from 'react';
+import { TransactionType, Transaction } from '../types';
 
 interface TransactionFormProps {
   onSubmit: (type: TransactionType, amount: number, description: string, category: string, date: string, tags: string[]) => void;
+  initialTransaction?: Transaction | null;
+  onCancel?: () => void;
 }
 
 const categories = {
@@ -18,7 +20,7 @@ const getTodayDate = (): string => {
   return `${year}-${month}-${day}`;
 };
 
-export default function TransactionForm({ onSubmit }: TransactionFormProps) {
+export default function TransactionForm({ onSubmit, initialTransaction, onCancel }: TransactionFormProps) {
   const [type, setType] = useState<TransactionType>('spending');
   const [amount, setAmount] = useState('');
   const [description, setDescription] = useState('');
@@ -26,6 +28,32 @@ export default function TransactionForm({ onSubmit }: TransactionFormProps) {
   const [date, setDate] = useState<string>(getTodayDate());
   const [tags, setTags] = useState<string[]>([]);
   const [tagInput, setTagInput] = useState('');
+
+  useEffect(() => {
+    if (initialTransaction) {
+      setType(initialTransaction.type);
+      setAmount(initialTransaction.amount.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ','));
+      setDescription(initialTransaction.description);
+      setCategory(initialTransaction.category || '');
+      // Convert ISO date to YYYY-MM-DD format
+      const dateObj = new Date(initialTransaction.date);
+      const year = dateObj.getFullYear();
+      const month = String(dateObj.getMonth() + 1).padStart(2, '0');
+      const day = String(dateObj.getDate()).padStart(2, '0');
+      setDate(`${year}-${month}-${day}`);
+      setTags(initialTransaction.tags || []);
+      setTagInput('');
+    } else {
+      // Reset form when not editing
+      setType('spending');
+      setAmount('');
+      setDescription('');
+      setCategory('');
+      setDate(getTodayDate());
+      setTags([]);
+      setTagInput('');
+    }
+  }, [initialTransaction]);
 
   const formatAmount = (value: string): string => {
     // Remove all non-digit characters except decimal point
@@ -79,12 +107,7 @@ export default function TransactionForm({ onSubmit }: TransactionFormProps) {
         finalTags.push(trimmedTag);
       }
       onSubmit(type, numAmount, description.trim(), category || 'Other', date, finalTags);
-      setAmount('');
-      setDescription('');
-      setCategory('');
-      setTags([]);
-      setTagInput('');
-      setDate(getTodayDate());
+      // Form reset is handled by useEffect when initialTransaction changes
     }
   };
 
@@ -204,9 +227,16 @@ export default function TransactionForm({ onSubmit }: TransactionFormProps) {
         )}
       </div>
 
-      <button type="submit" className="submit-btn">
-        Add {type === 'income' ? 'Income' : 'Spending'}
-      </button>
+      <div className="form-actions">
+        <button type="submit" className="submit-btn">
+          {initialTransaction ? 'Update' : `Add ${type === 'income' ? 'Income' : 'Spending'}`}
+        </button>
+        {initialTransaction && onCancel && (
+          <button type="button" className="cancel-btn" onClick={onCancel}>
+            Cancel
+          </button>
+        )}
+      </div>
     </form>
   );
 }

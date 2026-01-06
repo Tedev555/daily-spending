@@ -8,6 +8,7 @@ import SummaryCard from './components/SummaryCard';
 
 function App() {
   const [transactions, setTransactions] = useState<Transaction[]>([]);
+  const [editingTransaction, setEditingTransaction] = useState<Transaction | null>(null);
   const isInitialMount = useRef(true);
 
   useEffect(() => {
@@ -43,6 +44,37 @@ function App() {
     setTransactions([...transactions, newTransaction]);
   };
 
+  const handleEditTransaction = (
+    type: 'income' | 'spending',
+    amount: number,
+    description: string,
+    category: string,
+    date: string,
+    tags: string[]
+  ) => {
+    if (!editingTransaction) return;
+
+    const updatedTransaction: Transaction = {
+      ...editingTransaction,
+      type,
+      amount,
+      description,
+      category,
+      date: new Date(date).toISOString(),
+      tags: tags.length > 0 ? tags : undefined,
+    };
+    setTransactions(transactions.map(t => t.id === editingTransaction.id ? updatedTransaction : t));
+    setEditingTransaction(null);
+  };
+
+  const handleStartEdit = (transaction: Transaction) => {
+    setEditingTransaction(transaction);
+  };
+
+  const handleCancelEdit = () => {
+    setEditingTransaction(null);
+  };
+
   const handleDeleteTransaction = (id: string) => {
     setTransactions(transactions.filter(t => t.id !== id));
   };
@@ -61,14 +93,19 @@ function App() {
 
         <div className="content-section">
           <div className="form-section">
-            <h2>Add Transaction</h2>
-            <TransactionForm onSubmit={handleAddTransaction} />
+            <h2>{editingTransaction ? 'Edit Transaction' : 'Add Transaction'}</h2>
+            <TransactionForm
+              onSubmit={editingTransaction ? handleEditTransaction : handleAddTransaction}
+              initialTransaction={editingTransaction}
+              onCancel={editingTransaction ? handleCancelEdit : undefined}
+            />
           </div>
 
           <div className="list-section">
             <TransactionList
               transactions={transactions}
               onDelete={handleDeleteTransaction}
+              onEdit={handleStartEdit}
             />
           </div>
         </div>
