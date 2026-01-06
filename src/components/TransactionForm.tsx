@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { TransactionType } from '../types';
 
 interface TransactionFormProps {
-  onSubmit: (type: TransactionType, amount: number, description: string, category: string) => void;
+  onSubmit: (type: TransactionType, amount: number, description: string, category: string, date: string) => void;
 }
 
 const categories = {
@@ -10,11 +10,20 @@ const categories = {
   spending: ['Food', 'Transport', 'Shopping', 'Bills', 'Entertainment', 'Health', 'Other'],
 };
 
+const getTodayDate = (): string => {
+  const today = new Date();
+  const year = today.getFullYear();
+  const month = String(today.getMonth() + 1).padStart(2, '0');
+  const day = String(today.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+};
+
 export default function TransactionForm({ onSubmit }: TransactionFormProps) {
   const [type, setType] = useState<TransactionType>('spending');
   const [amount, setAmount] = useState('');
   const [description, setDescription] = useState('');
   const [category, setCategory] = useState('');
+  const [date, setDate] = useState<string>(getTodayDate());
 
   const formatAmount = (value: string): string => {
     // Remove all non-digit characters except decimal point
@@ -48,10 +57,11 @@ export default function TransactionForm({ onSubmit }: TransactionFormProps) {
     e.preventDefault();
     const numAmount = parseAmount(amount);
     if (numAmount > 0 && description.trim()) {
-      onSubmit(type, numAmount, description.trim(), category || 'Other');
+      onSubmit(type, numAmount, description.trim(), category || 'Other', date);
       setAmount('');
       setDescription('');
       setCategory('');
+      setDate(getTodayDate());
     }
   };
 
@@ -75,6 +85,17 @@ export default function TransactionForm({ onSubmit }: TransactionFormProps) {
             Spending
           </button>
         </div>
+      </div>
+
+      <div className="form-group">
+        <label htmlFor="date">Date</label>
+        <input
+          id="date"
+          type="date"
+          value={date}
+          onChange={(e) => setDate(e.target.value)}
+          required
+        />
       </div>
 
       <div className="form-group">

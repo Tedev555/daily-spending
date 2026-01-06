@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { Transaction } from './types';
 import { saveTransactions, loadTransactions } from './utils/storage';
 import { calculateSummary } from './utils/calculations';
@@ -8,6 +8,7 @@ import SummaryCard from './components/SummaryCard';
 
 function App() {
   const [transactions, setTransactions] = useState<Transaction[]>([]);
+  const isInitialMount = useRef(true);
 
   useEffect(() => {
     const loaded = loadTransactions();
@@ -15,14 +16,19 @@ function App() {
   }, []);
 
   useEffect(() => {
+    // Skip saving on initial mount to prevent overwriting loaded data
+    if (isInitialMount.current) {
+      isInitialMount.current = false;
+      return;
+    }
     saveTransactions(transactions);
   }, [transactions]);
-
   const handleAddTransaction = (
     type: 'income' | 'spending',
     amount: number,
     description: string,
-    category: string
+    category: string,
+    date: string
   ) => {
     const newTransaction: Transaction = {
       id: Date.now().toString() + Math.random().toString(36).substr(2, 9),
@@ -30,7 +36,7 @@ function App() {
       amount,
       description,
       category,
-      date: new Date().toISOString(),
+      date: new Date(date).toISOString(),
     };
     setTransactions([...transactions, newTransaction]);
   };
