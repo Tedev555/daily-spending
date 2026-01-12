@@ -78,11 +78,15 @@ function App() {
         api.getHoldings(accountId),
         api.getInvestmentSummary(accountId),
       ]);
-      setInvestmentTransactions(transactionsData);
-      setHoldings(holdingsData);
+      setInvestmentTransactions(Array.isArray(transactionsData) ? transactionsData : []);
+      setHoldings(Array.isArray(holdingsData) ? holdingsData : []);
       setInvestmentSummary(summaryData);
     } catch (err) {
       console.error('Error loading investment data:', err);
+      // Ensure arrays are set to empty on error
+      setInvestmentTransactions([]);
+      setHoldings([]);
+      setInvestmentSummary(null);
     }
   };
 

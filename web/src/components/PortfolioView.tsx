@@ -25,16 +25,17 @@ export default function PortfolioView({ holdings, currency = 'USD' }: PortfolioV
     return currentValue - costBasis;
   };
 
-  const totalPortfolioValue = holdings.reduce((sum, h) => sum + calculateTotalValue(h), 0);
-  const totalGainLoss = holdings.reduce((sum, h) => sum + calculateGainLoss(h), 0);
-
-  if (holdings.length === 0) {
+  // Handle null or undefined holdings
+  if (!holdings || holdings.length === 0) {
     return (
       <div className="empty-state">
         <p>No holdings found. Create investment transactions to see your portfolio.</p>
       </div>
     );
   }
+
+  const totalPortfolioValue = holdings.reduce((sum, h) => sum + calculateTotalValue(h), 0);
+  const totalGainLoss = holdings.reduce((sum, h) => sum + calculateGainLoss(h), 0);
 
   return (
     <div className="portfolio-view">

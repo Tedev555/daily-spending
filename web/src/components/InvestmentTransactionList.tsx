@@ -17,7 +17,8 @@ export default function InvestmentTransactionList({ transactions, currency = 'US
     return new Date(dateString).toLocaleDateString();
   };
 
-  if (transactions.length === 0) {
+  // Handle null or undefined transactions
+  if (!transactions || transactions.length === 0) {
     return (
       <div className="empty-state">
         <p>No investment transactions found.</p>
