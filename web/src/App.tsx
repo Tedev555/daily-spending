@@ -35,6 +35,7 @@ function App() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [exchangeRates, setExchangeRates] = useState<ExchangeRate[]>([]);
+  const [mainCurrency, setMainCurrency] = useState<string>('USD');
 
   // Load data on mount
   useEffect(() => {
@@ -48,10 +49,11 @@ function App() {
     }
   }, [view, selectedInvestmentAccount]);
 
-  // Load exchange rates when accounts view is shown
+  // Load exchange rates and main currency when accounts view is shown
   useEffect(() => {
     if (view === 'accounts') {
       loadExchangeRates();
+      loadMainCurrency();
     }
   }, [view]);
 
@@ -69,8 +71,8 @@ function App() {
       setSummary(summaryData);
       setAccounts(Array.isArray(accountsData) ? accountsData : []);
     } catch (err) {
-      const message = err instanceof ApiError 
-        ? `Failed to load data: ${err.message}` 
+      const message = err instanceof ApiError
+        ? `Failed to load data: ${err.message}`
         : 'Failed to load data. Please check if the API server is running.';
       setError(message);
       console.error('Error loading data:', err);
@@ -126,8 +128,8 @@ function App() {
       const summaryData = await api.getSummary();
       setSummary(summaryData);
     } catch (err) {
-      const message = err instanceof ApiError 
-        ? `Failed to create transaction: ${err.message}` 
+      const message = err instanceof ApiError
+        ? `Failed to create transaction: ${err.message}`
         : 'Failed to create transaction';
       setError(message);
       console.error('Error creating transaction:', err);
@@ -162,8 +164,8 @@ function App() {
       const summaryData = await api.getSummary();
       setSummary(summaryData);
     } catch (err) {
-      const message = err instanceof ApiError 
-        ? `Failed to update transaction: ${err.message}` 
+      const message = err instanceof ApiError
+        ? `Failed to update transaction: ${err.message}`
         : 'Failed to update transaction';
       setError(message);
       console.error('Error updating transaction:', err);
@@ -187,8 +189,8 @@ function App() {
       const summaryData = await api.getSummary();
       setSummary(summaryData);
     } catch (err) {
-      const message = err instanceof ApiError 
-        ? `Failed to delete transaction: ${err.message}` 
+      const message = err instanceof ApiError
+        ? `Failed to delete transaction: ${err.message}`
         : 'Failed to delete transaction';
       setError(message);
       console.error('Error deleting transaction:', err);
@@ -212,8 +214,8 @@ function App() {
       setAccounts([...accounts, newAccount]);
       setEditingAccount(null);
     } catch (err) {
-      const message = err instanceof ApiError 
-        ? `Failed to create account: ${err.message}` 
+      const message = err instanceof ApiError
+        ? `Failed to create account: ${err.message}`
         : 'Failed to create account';
       setError(message);
       console.error('Error creating account:', err);
@@ -228,8 +230,8 @@ function App() {
       setAccounts(accounts.map(a => a.id === editingAccount.id ? updatedAccount : a));
       setEditingAccount(null);
     } catch (err) {
-      const message = err instanceof ApiError 
-        ? `Failed to update account: ${err.message}` 
+      const message = err instanceof ApiError
+        ? `Failed to update account: ${err.message}`
         : 'Failed to update account';
       setError(message);
       console.error('Error updating account:', err);
@@ -250,8 +252,8 @@ function App() {
       await api.deleteAccount(id);
       setAccounts(accounts.filter(a => a.id !== id));
     } catch (err) {
-      const message = err instanceof ApiError 
-        ? `Failed to delete account: ${err.message}` 
+      const message = err instanceof ApiError
+        ? `Failed to delete account: ${err.message}`
         : 'Failed to delete account';
       setError(message);
       console.error('Error deleting account:', err);
@@ -266,6 +268,16 @@ function App() {
     } catch (err) {
       console.error('Error loading exchange rates:', err);
       setExchangeRates([]);
+    }
+  };
+
+  const loadMainCurrency = async () => {
+    try {
+      const settings = await api.getUserSettings();
+      setMainCurrency(settings.main_currency || 'USD');
+    } catch (err) {
+      console.error('Error loading main currency:', err);
+      setMainCurrency('USD');
     }
   };
 
@@ -285,8 +297,8 @@ function App() {
       });
       setExchangeRates([...exchangeRates, newRate]);
     } catch (err) {
-      const message = err instanceof ApiError 
-        ? `Failed to create exchange rate: ${err.message}` 
+      const message = err instanceof ApiError
+        ? `Failed to create exchange rate: ${err.message}`
         : 'Failed to create exchange rate';
       setError(message);
       console.error('Error creating exchange rate:', err);
@@ -299,12 +311,76 @@ function App() {
       await api.deleteExchangeRate(id);
       setExchangeRates(exchangeRates.filter(r => r.id !== id));
     } catch (err) {
-      const message = err instanceof ApiError 
-        ? `Failed to delete exchange rate: ${err.message}` 
+      const message = err instanceof ApiError
+        ? `Failed to delete exchange rate: ${err.message}`
         : 'Failed to delete exchange rate';
       setError(message);
       console.error('Error deleting exchange rate:', err);
     }
+  };
+
+  // Currency conversion helper
+  const convertCurrency = (amount: number, fromCurrency: string, toCurrency: string): number => {
+    if (fromCurrency === toCurrency) {
+      return amount;
+    }
+
+    const today = new Date().toISOString().split('T')[0];
+
+    // Try direct rate: fromCurrency -> toCurrency
+    let rate = exchangeRates
+      .filter(r => {
+        const rateDate = r.date.split('T')[0];
+        return r.base_currency === fromCurrency &&
+          r.target_currency === toCurrency &&
+          rateDate <= today;
+      })
+      .sort((a, b) => {
+        const dateA = a.date.split('T')[0];
+        const dateB = b.date.split('T')[0];
+        return dateB.localeCompare(dateA);
+      })[0];
+
+    if (rate) {
+      return amount * rate.rate;
+    }
+
+    // Try reverse rate: toCurrency -> fromCurrency, then invert
+    const reverseRate = exchangeRates
+      .filter(r => {
+        const rateDate = r.date.split('T')[0];
+        return r.base_currency === toCurrency &&
+          r.target_currency === fromCurrency &&
+          rateDate <= today;
+      })
+      .sort((a, b) => {
+        const dateA = a.date.split('T')[0];
+        const dateB = b.date.split('T')[0];
+        return dateB.localeCompare(dateA);
+      })[0];
+
+    if (reverseRate) {
+      return amount / reverseRate.rate;
+    }
+
+    // If no rate found, return original amount
+    console.warn(`No exchange rate found for ${fromCurrency} to ${toCurrency}`);
+    return amount;
+  };
+
+  // Calculate total balance in main currency
+  const calculateTotalBalance = (): number => {
+    return accounts.reduce((total, account) => {
+      const convertedBalance = convertCurrency(account.balance, account.currency, mainCurrency);
+      return total + convertedBalance;
+    }, 0);
+  };
+
+  const formatCurrency = (amount: number, currency: string) => {
+    return new Intl.NumberFormat('en-US', {
+      style: 'currency',
+      currency: currency || 'USD',
+    }).format(amount);
   };
 
   // Investment handlers
@@ -317,8 +393,8 @@ function App() {
         await loadInvestmentData(selectedInvestmentAccount);
       }
     } catch (err) {
-      const message = err instanceof ApiError 
-        ? `Failed to create investment transaction: ${err.message}` 
+      const message = err instanceof ApiError
+        ? `Failed to create investment transaction: ${err.message}`
         : 'Failed to create investment transaction';
       setError(message);
       console.error('Error creating investment transaction:', err);
@@ -353,20 +429,20 @@ function App() {
           </div>
           <div className="header-actions">
             <nav className="view-nav">
-              <button 
-                className={view === 'transactions' ? 'active' : ''} 
+              <button
+                className={view === 'transactions' ? 'active' : ''}
                 onClick={() => setView('transactions')}
               >
                 Transactions
               </button>
-              <button 
-                className={view === 'accounts' ? 'active' : ''} 
+              <button
+                className={view === 'accounts' ? 'active' : ''}
                 onClick={() => setView('accounts')}
               >
                 Accounts
               </button>
-              <button 
-                className={view === 'investments' ? 'active' : ''} 
+              <button
+                className={view === 'investments' ? 'active' : ''}
                 onClick={() => setView('investments')}
               >
                 Investments
@@ -444,7 +520,12 @@ function App() {
               />
             </div>
             <div className="list-section">
-              <h2>Accounts</h2>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem' }}>
+                <h2>Accounts</h2>
+                <div style={{ fontSize: '1.2rem', fontWeight: 'bold' }}>
+                  Total Balance: {formatCurrency(calculateTotalBalance(), mainCurrency)}
+                </div>
+              </div>
               <AccountList
                 accounts={accounts}
                 onEdit={handleStartEditAccount}
