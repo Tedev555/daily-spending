@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { Transaction, TransactionSummary, Account, InvestmentTransaction, InvestmentHolding, InvestmentSummary } from './types';
+import { Transaction, TransactionSummary, Account, InvestmentTransaction, InvestmentHolding, InvestmentSummary, ExchangeRate } from './types';
 import { api, ApiError } from './utils/api';
 import { exportTransactionsAsJSON } from './utils/storage';
 import TransactionForm from './components/TransactionForm';
@@ -11,6 +11,9 @@ import InvestmentTransactionForm from './components/InvestmentTransactionForm';
 import PortfolioView from './components/PortfolioView';
 import InvestmentSummaryCard from './components/InvestmentSummaryCard';
 import InvestmentTransactionList from './components/InvestmentTransactionList';
+import CurrencySettings from './components/CurrencySettings';
+import ExchangeRateForm from './components/ExchangeRateForm';
+import ExchangeRateList from './components/ExchangeRateList';
 
 type View = 'transactions' | 'accounts' | 'investments';
 
@@ -31,6 +34,7 @@ function App() {
   const [selectedInvestmentAccount, setSelectedInvestmentAccount] = useState<string>('');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [exchangeRates, setExchangeRates] = useState<ExchangeRate[]>([]);
 
   // Load data on mount
   useEffect(() => {
@@ -43,6 +47,13 @@ function App() {
       loadInvestmentData(selectedInvestmentAccount);
     }
   }, [view, selectedInvestmentAccount]);
+
+  // Load exchange rates when accounts view is shown
+  useEffect(() => {
+    if (view === 'accounts') {
+      loadExchangeRates();
+    }
+  }, [view]);
 
   const loadData = async () => {
     try {
@@ -209,7 +220,7 @@ function App() {
     }
   };
 
-  const handleUpdateAccount = async (name: string, type: string, balance: number, currency: string) => {
+  const handleUpdateAccount = async (name: string, _type: string, balance: number, currency: string) => {
     if (!editingAccount) return;
     try {
       setError(null);
@@ -244,6 +255,55 @@ function App() {
         : 'Failed to delete account';
       setError(message);
       console.error('Error deleting account:', err);
+    }
+  };
+
+  // Exchange rate handlers
+  const loadExchangeRates = async () => {
+    try {
+      const rates = await api.getExchangeRates();
+      setExchangeRates(Array.isArray(rates) ? rates : []);
+    } catch (err) {
+      console.error('Error loading exchange rates:', err);
+      setExchangeRates([]);
+    }
+  };
+
+  const handleAddExchangeRate = async (
+    baseCurrency: string,
+    targetCurrency: string,
+    rate: number,
+    date: string
+  ) => {
+    try {
+      setError(null);
+      const newRate = await api.createExchangeRate({
+        base_currency: baseCurrency,
+        target_currency: targetCurrency,
+        rate,
+        date,
+      });
+      setExchangeRates([...exchangeRates, newRate]);
+    } catch (err) {
+      const message = err instanceof ApiError 
+        ? `Failed to create exchange rate: ${err.message}` 
+        : 'Failed to create exchange rate';
+      setError(message);
+      console.error('Error creating exchange rate:', err);
+    }
+  };
+
+  const handleDeleteExchangeRate = async (id: string) => {
+    try {
+      setError(null);
+      await api.deleteExchangeRate(id);
+      setExchangeRates(exchangeRates.filter(r => r.id !== id));
+    } catch (err) {
+      const message = err instanceof ApiError 
+        ? `Failed to delete exchange rate: ${err.message}` 
+        : 'Failed to delete exchange rate';
+      setError(message);
+      console.error('Error deleting exchange rate:', err);
     }
   };
 
@@ -358,6 +418,23 @@ function App() {
 
         {view === 'accounts' && (
           <div className="content-section">
+            <div className="form-section">
+              <h2>Currency Settings</h2>
+              <CurrencySettings />
+            </div>
+            <div className="form-section">
+              <h2>Exchange Rates</h2>
+              <ExchangeRateForm
+                onSubmit={handleAddExchangeRate}
+              />
+            </div>
+            <div className="list-section">
+              <h2>Exchange Rates</h2>
+              <ExchangeRateList
+                rates={exchangeRates}
+                onDelete={handleDeleteExchangeRate}
+              />
+            </div>
             <div className="form-section">
               <h2>{editingAccount ? 'Edit Account' : 'Add Account'}</h2>
               <AccountForm

@@ -174,6 +174,37 @@ func RunMigrations() error {
 		return fmt.Errorf("failed to create investment tables: %w", err)
 	}
 
+	// Run currency settings migration
+	currencySQL := `
+	-- User settings table (for main currency preference)
+	CREATE TABLE IF NOT EXISTS user_settings (
+		id TEXT PRIMARY KEY DEFAULT 'default',
+		main_currency VARCHAR(3) DEFAULT 'USD',
+		created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+		updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+	);
+
+	-- Exchange rates table
+	CREATE TABLE IF NOT EXISTS exchange_rates (
+		id TEXT PRIMARY KEY,
+		base_currency VARCHAR(3) NOT NULL,
+		target_currency VARCHAR(3) NOT NULL,
+		rate DECIMAL(15, 6) NOT NULL,
+		date DATE NOT NULL,
+		source VARCHAR(50) DEFAULT 'manual',
+		created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+		updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+		UNIQUE(base_currency, target_currency, date)
+	);
+
+	CREATE INDEX IF NOT EXISTS idx_exchange_rates_base_target ON exchange_rates(base_currency, target_currency);
+	CREATE INDEX IF NOT EXISTS idx_exchange_rates_date ON exchange_rates(date DESC);
+	`
+
+	_, err = DB.Exec(ctx, currencySQL)
+	if err != nil {
+		return fmt.Errorf("failed to create currency tables: %w", err)
+	}
+
 	return nil
 }
-

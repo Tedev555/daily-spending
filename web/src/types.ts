@@ -15,6 +15,8 @@ export interface TransactionSummary {
   totalIncome: number;
   totalSpending: number;
   balance: number;
+  total_account_balance?: number;
+  currency?: string;
 }
 
 export type AccountType = 'checking' | 'savings' | 'investment' | 'credit' | 'loan' | 'cash';
@@ -69,4 +71,22 @@ export interface InvestmentSummary {
   capitalGains: number;
   capitalLosses: number;
   feesPaid: number;
+}
+
+export interface UserSettings {
+  id: string;
+  main_currency: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface ExchangeRate {
+  id: string;
+  base_currency: string;
+  target_currency: string;
+  rate: number;
+  date: string;
+  source: string;
+  created_at: string;
+  updated_at: string;
 }

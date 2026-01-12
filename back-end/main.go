@@ -4,6 +4,7 @@ import (
 	"daily-spending-api/database"
 	"daily-spending-api/handlers"
 	"daily-spending-api/repository"
+	"daily-spending-api/services"
 	"log"
 	"os"
 
@@ -31,12 +32,19 @@ func main() {
 	transactionRepo := repository.NewTransactionRepository(database.DB)
 	accountRepo := repository.NewAccountRepository(database.DB)
 	investmentRepo := repository.NewInvestmentRepository(database.DB, accountRepo)
+	settingsRepo := repository.NewUserSettingsRepository(database.DB)
+	rateRepo := repository.NewExchangeRateRepository(database.DB)
+
+	// Initialize services
+	currencyService := services.NewCurrencyService(settingsRepo, rateRepo)
 
 	// Initialize handlers
 	transactionHandler := handlers.NewTransactionHandler(transactionRepo)
-	summaryHandler := handlers.NewSummaryHandler(transactionRepo)
+	summaryHandler := handlers.NewSummaryHandler(transactionRepo, accountRepo, currencyService)
 	accountHandler := handlers.NewAccountHandler(accountRepo)
 	investmentHandler := handlers.NewInvestmentHandler(investmentRepo, accountRepo)
+	settingsHandler := handlers.NewUserSettingsHandler(settingsRepo)
+	exchangeRateHandler := handlers.NewExchangeRateHandler(rateRepo)
 
 	// Setup router
 	router := gin.Default()
@@ -86,6 +94,15 @@ func main() {
 		api.PUT("/investments/holdings/:id", investmentHandler.UpdateHolding)
 		api.GET("/investments/summary/:accountId", investmentHandler.GetInvestmentSummary)
 		api.GET("/investments/portfolio/:accountId", investmentHandler.GetPortfolio)
+
+		// Settings routes
+		api.GET("/settings", settingsHandler.GetSettings)
+		api.PUT("/settings", settingsHandler.UpdateSettings)
+
+		// Exchange rate routes
+		api.GET("/exchange-rates", exchangeRateHandler.GetAll)
+		api.POST("/exchange-rates", exchangeRateHandler.Create)
+		api.DELETE("/exchange-rates/:id", exchangeRateHandler.Delete)
 	}
 
 	// Get port from environment or use default

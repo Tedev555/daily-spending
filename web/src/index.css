@@ -149,7 +149,7 @@ body {
 
 @media (min-width: 768px) {
   .content-section {
-    grid-template-columns: 400px 1fr;
+    grid-template-columns: 300px 1fr;
   }
 }
 
@@ -159,6 +159,10 @@ body {
   border-radius: 12px;
   padding: 2rem;
   box-shadow: var(--shadow);
+}
+
+.list-section {
+  width: 800px;
 }
 
 .form-section h2,

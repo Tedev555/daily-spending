@@ -4,7 +4,9 @@ import {
   Account, 
   InvestmentTransaction, 
   InvestmentHolding, 
-  InvestmentSummary 
+  InvestmentSummary,
+  UserSettings,
+  ExchangeRate
 } from '../types';
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8080/api';
@@ -189,6 +191,41 @@ export const api = {
       holdings: InvestmentHolding[];
       portfolio_value: number;
     }>(`/investments/portfolio/${accountId}`);
+  },
+
+  // User settings methods
+  async getUserSettings(): Promise<UserSettings> {
+    return fetchApi<UserSettings>('/settings');
+  },
+
+  async updateUserSettings(data: { main_currency: string }): Promise<UserSettings> {
+    return fetchApi<UserSettings>('/settings', {
+      method: 'PUT',
+      body: JSON.stringify(data),
+    });
+  },
+
+  // Exchange rate methods
+  async getExchangeRates(): Promise<ExchangeRate[]> {
+    return fetchApi<ExchangeRate[]>('/exchange-rates');
+  },
+
+  async createExchangeRate(data: {
+    base_currency: string;
+    target_currency: string;
+    rate: number;
+    date: string;
+  }): Promise<ExchangeRate> {
+    return fetchApi<ExchangeRate>('/exchange-rates', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    });
+  },
+
+  async deleteExchangeRate(id: string): Promise<void> {
+    await fetchApi<void>(`/exchange-rates/${id}`, {
+      method: 'DELETE',
+    });
   },
 };
 
