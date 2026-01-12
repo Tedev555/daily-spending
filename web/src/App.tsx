@@ -1,7 +1,6 @@
 import { useState, useEffect } from 'react';
 import { Transaction, TransactionSummary, Account, InvestmentTransaction, InvestmentHolding, InvestmentSummary, ExchangeRate } from './types';
 import { api, ApiError } from './utils/api';
-import { exportTransactionsAsJSON } from './utils/storage';
 import TransactionForm from './components/TransactionForm';
 import TransactionList from './components/TransactionList';
 import SummaryCard from './components/SummaryCard';
@@ -194,15 +193,6 @@ function App() {
         : 'Failed to delete transaction';
       setError(message);
       console.error('Error deleting transaction:', err);
-    }
-  };
-
-  const handleExportTransactions = () => {
-    try {
-      exportTransactionsAsJSON();
-    } catch (err) {
-      setError('Failed to export transactions');
-      console.error('Error exporting transactions:', err);
     }
   };
 
@@ -448,11 +438,6 @@ function App() {
                 Investments
               </button>
             </nav>
-            {view === 'transactions' && (
-              <button onClick={handleExportTransactions} className="export-btn">
-                Export JSON
-              </button>
-            )}
           </div>
         </div>
       </header>
