@@ -52,7 +52,7 @@ export default function InvestmentTransactionForm({ accounts, onSubmit, onCancel
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    
+
     const data: any = {
       account_id: accountId,
       type,
@@ -73,12 +73,40 @@ export default function InvestmentTransactionForm({ accounts, onSubmit, onCancel
   const showQuantityField = type === 'buy' || type === 'sell';
   const showPriceField = type === 'buy' || type === 'sell';
 
+  const getTransactionInfo = () => {
+    if (type === 'buy') {
+      return 'A spending transaction will be automatically created for this purchase.';
+    } else if (type === 'sell') {
+      return 'An income transaction will be automatically created for this sale.';
+    } else if (type === 'dividend' || type === 'interest') {
+      return 'An income transaction will be automatically created for this payment.';
+    } else if (type === 'fee') {
+      return 'A spending transaction will be automatically created for this fee.';
+    }
+    return null;
+  };
+
+  const transactionInfo = getTransactionInfo();
+
   return (
     <form onSubmit={handleSubmit} className="transaction-form">
+      {transactionInfo && (
+        <div className="info-message" style={{
+          padding: '10px',
+          marginBottom: '15px',
+          backgroundColor: '#e3f2fd',
+          border: '1px solid #90caf9',
+          borderRadius: '4px',
+          fontSize: '0.9em',
+          color: '#1565c0'
+        }}>
+          ℹ️ {transactionInfo}
+        </div>
+      )}
       <div className="form-group">
         <label htmlFor="account">Account</label>
         <AccountSelector
-          accounts={accounts.filter(a => a.type === 'investment')}
+          accounts={accounts}
           value={accountId}
           onChange={setAccountId}
           required

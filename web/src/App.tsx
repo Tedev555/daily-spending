@@ -379,9 +379,23 @@ function App() {
       setError(null);
       const newTransaction = await api.createInvestmentTransaction(data);
       setInvestmentTransactions([newTransaction, ...investmentTransactions]);
+
+      // Reload investment data
       if (selectedInvestmentAccount) {
         await loadInvestmentData(selectedInvestmentAccount);
       }
+
+      // Reload transactions and summary since investment transactions now create regular transactions
+      const [transactionsData, summaryData] = await Promise.all([
+        api.getTransactions(),
+        api.getSummary(),
+      ]);
+      setTransactions(Array.isArray(transactionsData) ? transactionsData : []);
+      setSummary(summaryData);
+
+      // Reload accounts to get updated balances
+      const accountsData = await api.getAccounts();
+      setAccounts(Array.isArray(accountsData) ? accountsData : []);
     } catch (err) {
       const message = err instanceof ApiError
         ? `Failed to create investment transaction: ${err.message}`
@@ -406,8 +420,6 @@ function App() {
       </div>
     );
   }
-
-  const investmentAccounts = accounts.filter(a => a.type === 'investment');
 
   return (
     <div className="app">
@@ -522,7 +534,7 @@ function App() {
 
         {view === 'investments' && (
           <div className="content-section">
-            {investmentAccounts.length === 0 ? (
+            {accounts.length === 0 ? (
               <div className="empty-state">
                 <p>No investment accounts found. Create an investment account first.</p>
                 <button onClick={() => setView('accounts')} className="btn btn-primary">
@@ -539,7 +551,7 @@ function App() {
                     className="form-select"
                   >
                     <option value="">Select an investment account</option>
-                    {investmentAccounts.map(account => (
+                    {accounts.map(account => (
                       <option key={account.id} value={account.id}>
                         {account.name}
                       </option>
@@ -552,7 +564,7 @@ function App() {
                     <div className="form-section">
                       <h2>Add Investment Transaction</h2>
                       <InvestmentTransactionForm
-                        accounts={investmentAccounts}
+                        accounts={accounts}
                         onSubmit={handleCreateInvestmentTransaction}
                       />
                     </div>
