@@ -21,7 +21,7 @@ func NewTransactionRepository(db *pgxpool.Pool) *TransactionRepository {
 
 func (r *TransactionRepository) GetAll(ctx context.Context) ([]models.Transaction, error) {
 	rows, err := r.db.Query(ctx, `
-		SELECT id, type, amount, description, date, category, tags, created_at, updated_at
+		SELECT id, type, amount, description, date, category, tags, account_id, created_at, updated_at
 		FROM transactions
 		ORDER BY date DESC, created_at DESC
 	`)
@@ -41,6 +41,7 @@ func (r *TransactionRepository) GetAll(ctx context.Context) ([]models.Transactio
 			&t.Date,
 			&t.Category,
 			&t.Tags,
+			&t.AccountID,
 			&t.CreatedAt,
 			&t.UpdatedAt,
 		)
@@ -56,7 +57,7 @@ func (r *TransactionRepository) GetAll(ctx context.Context) ([]models.Transactio
 func (r *TransactionRepository) GetByID(ctx context.Context, id string) (*models.Transaction, error) {
 	var t models.Transaction
 	err := r.db.QueryRow(ctx, `
-		SELECT id, type, amount, description, date, category, tags, created_at, updated_at
+		SELECT id, type, amount, description, date, category, tags, account_id, created_at, updated_at
 		FROM transactions
 		WHERE id = $1
 	`, id).Scan(
@@ -67,6 +68,7 @@ func (r *TransactionRepository) GetByID(ctx context.Context, id string) (*models
 		&t.Date,
 		&t.Category,
 		&t.Tags,
+		&t.AccountID,
 		&t.CreatedAt,
 		&t.UpdatedAt,
 	)
@@ -99,10 +101,10 @@ func (r *TransactionRepository) Create(ctx context.Context, req models.CreateTra
 
 	var t models.Transaction
 	err = r.db.QueryRow(ctx, `
-		INSERT INTO transactions (id, type, amount, description, date, category, tags, created_at, updated_at)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
-		RETURNING id, type, amount, description, date, category, tags, created_at, updated_at
-	`, id, txType, req.Amount, req.Description, date, req.Category, tags, now, now).Scan(
+		INSERT INTO transactions (id, type, amount, description, date, category, tags, account_id, created_at, updated_at)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+		RETURNING id, type, amount, description, date, category, tags, account_id, created_at, updated_at
+	`, id, txType, req.Amount, req.Description, date, req.Category, tags, req.AccountID, now, now).Scan(
 		&t.ID,
 		&t.Type,
 		&t.Amount,
@@ -110,6 +112,7 @@ func (r *TransactionRepository) Create(ctx context.Context, req models.CreateTra
 		&t.Date,
 		&t.Category,
 		&t.Tags,
+		&t.AccountID,
 		&t.CreatedAt,
 		&t.UpdatedAt,
 	)
@@ -137,10 +140,10 @@ func (r *TransactionRepository) Update(ctx context.Context, id string, req model
 	var t models.Transaction
 	err = r.db.QueryRow(ctx, `
 		UPDATE transactions
-		SET type = $2, amount = $3, description = $4, date = $5, category = $6, tags = $7, updated_at = CURRENT_TIMESTAMP
+		SET type = $2, amount = $3, description = $4, date = $5, category = $6, tags = $7, account_id = $8, updated_at = CURRENT_TIMESTAMP
 		WHERE id = $1
-		RETURNING id, type, amount, description, date, category, tags, created_at, updated_at
-	`, id, txType, req.Amount, req.Description, date, req.Category, tags).Scan(
+		RETURNING id, type, amount, description, date, category, tags, account_id, created_at, updated_at
+	`, id, txType, req.Amount, req.Description, date, req.Category, tags, req.AccountID).Scan(
 		&t.ID,
 		&t.Type,
 		&t.Amount,
@@ -148,6 +151,7 @@ func (r *TransactionRepository) Update(ctx context.Context, id string, req model
 		&t.Date,
 		&t.Category,
 		&t.Tags,
+		&t.AccountID,
 		&t.CreatedAt,
 		&t.UpdatedAt,
 	)

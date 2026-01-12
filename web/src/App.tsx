@@ -1,38 +1,62 @@
 import { useState, useEffect } from 'react';
-import { Transaction, TransactionSummary } from './types';
+import { Transaction, TransactionSummary, Account, InvestmentTransaction, InvestmentHolding, InvestmentSummary } from './types';
 import { api, ApiError } from './utils/api';
 import { exportTransactionsAsJSON } from './utils/storage';
 import TransactionForm from './components/TransactionForm';
 import TransactionList from './components/TransactionList';
 import SummaryCard from './components/SummaryCard';
+import AccountForm from './components/AccountForm';
+import AccountList from './components/AccountList';
+import InvestmentTransactionForm from './components/InvestmentTransactionForm';
+import PortfolioView from './components/PortfolioView';
+import InvestmentSummaryCard from './components/InvestmentSummaryCard';
+import InvestmentTransactionList from './components/InvestmentTransactionList';
+
+type View = 'transactions' | 'accounts' | 'investments';
 
 function App() {
+  const [view, setView] = useState<View>('transactions');
   const [transactions, setTransactions] = useState<Transaction[]>([]);
+  const [accounts, setAccounts] = useState<Account[]>([]);
   const [summary, setSummary] = useState<TransactionSummary>({
     totalIncome: 0,
     totalSpending: 0,
     balance: 0,
   });
   const [editingTransaction, setEditingTransaction] = useState<Transaction | null>(null);
+  const [editingAccount, setEditingAccount] = useState<Account | null>(null);
+  const [investmentTransactions, setInvestmentTransactions] = useState<InvestmentTransaction[]>([]);
+  const [holdings, setHoldings] = useState<InvestmentHolding[]>([]);
+  const [investmentSummary, setInvestmentSummary] = useState<InvestmentSummary | null>(null);
+  const [selectedInvestmentAccount, setSelectedInvestmentAccount] = useState<string>('');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  // Load transactions and summary on mount
+  // Load data on mount
   useEffect(() => {
     loadData();
   }, []);
+
+  // Load investment data when investment account is selected
+  useEffect(() => {
+    if (view === 'investments' && selectedInvestmentAccount) {
+      loadInvestmentData(selectedInvestmentAccount);
+    }
+  }, [view, selectedInvestmentAccount]);
 
   const loadData = async () => {
     try {
       setLoading(true);
       setError(null);
-      const [transactionsData, summaryData] = await Promise.all([
+      const [transactionsData, summaryData, accountsData] = await Promise.all([
         api.getTransactions(),
         api.getSummary(),
+        api.getAccounts(),
       ]);
       // Ensure transactions is always an array
       setTransactions(Array.isArray(transactionsData) ? transactionsData : []);
       setSummary(summaryData);
+      setAccounts(Array.isArray(accountsData) ? accountsData : []);
     } catch (err) {
       const message = err instanceof ApiError 
         ? `Failed to load data: ${err.message}` 
@@ -41,8 +65,24 @@ function App() {
       console.error('Error loading data:', err);
       // Ensure transactions is always an array even on error
       setTransactions([]);
+      setAccounts([]);
     } finally {
       setLoading(false);
+    }
+  };
+
+  const loadInvestmentData = async (accountId: string) => {
+    try {
+      const [transactionsData, holdingsData, summaryData] = await Promise.all([
+        api.getInvestmentTransactions(accountId),
+        api.getHoldings(accountId),
+        api.getInvestmentSummary(accountId),
+      ]);
+      setInvestmentTransactions(transactionsData);
+      setHoldings(holdingsData);
+      setInvestmentSummary(summaryData);
+    } catch (err) {
+      console.error('Error loading investment data:', err);
     }
   };
 
@@ -52,7 +92,8 @@ function App() {
     description: string,
     category: string,
     date: string,
-    tags: string[]
+    tags: string[],
+    accountId?: string
   ) => {
     try {
       setError(null);
@@ -63,6 +104,7 @@ function App() {
         date,
         category: category || undefined,
         tags: tags.length > 0 ? tags : undefined,
+        account_id: accountId,
       });
       setTransactions([...transactions, newTransaction]);
       // Reload summary to get updated totals
@@ -83,7 +125,8 @@ function App() {
     description: string,
     category: string,
     date: string,
-    tags: string[]
+    tags: string[],
+    accountId?: string
   ) => {
     if (!editingTransaction) return;
 
@@ -96,6 +139,7 @@ function App() {
         date,
         category: category || undefined,
         tags: tags.length > 0 ? tags : undefined,
+        account_id: accountId,
       });
       setTransactions(transactions.map(t => t.id === editingTransaction.id ? updatedTransaction : t));
       setEditingTransaction(null);
@@ -145,6 +189,78 @@ function App() {
     }
   };
 
+  // Account handlers
+  const handleAddAccount = async (name: string, type: string, balance: number, currency: string) => {
+    try {
+      setError(null);
+      const newAccount = await api.createAccount({ name, type, balance, currency });
+      setAccounts([...accounts, newAccount]);
+      setEditingAccount(null);
+    } catch (err) {
+      const message = err instanceof ApiError 
+        ? `Failed to create account: ${err.message}` 
+        : 'Failed to create account';
+      setError(message);
+      console.error('Error creating account:', err);
+    }
+  };
+
+  const handleUpdateAccount = async (name: string, type: string, balance: number, currency: string) => {
+    if (!editingAccount) return;
+    try {
+      setError(null);
+      const updatedAccount = await api.updateAccount(editingAccount.id, { name, balance, currency });
+      setAccounts(accounts.map(a => a.id === editingAccount.id ? updatedAccount : a));
+      setEditingAccount(null);
+    } catch (err) {
+      const message = err instanceof ApiError 
+        ? `Failed to update account: ${err.message}` 
+        : 'Failed to update account';
+      setError(message);
+      console.error('Error updating account:', err);
+    }
+  };
+
+  const handleStartEditAccount = (account: Account) => {
+    setEditingAccount(account);
+  };
+
+  const handleCancelEditAccount = () => {
+    setEditingAccount(null);
+  };
+
+  const handleDeleteAccount = async (id: string) => {
+    try {
+      setError(null);
+      await api.deleteAccount(id);
+      setAccounts(accounts.filter(a => a.id !== id));
+    } catch (err) {
+      const message = err instanceof ApiError 
+        ? `Failed to delete account: ${err.message}` 
+        : 'Failed to delete account';
+      setError(message);
+      console.error('Error deleting account:', err);
+    }
+  };
+
+  // Investment handlers
+  const handleCreateInvestmentTransaction = async (data: any) => {
+    try {
+      setError(null);
+      const newTransaction = await api.createInvestmentTransaction(data);
+      setInvestmentTransactions([newTransaction, ...investmentTransactions]);
+      if (selectedInvestmentAccount) {
+        await loadInvestmentData(selectedInvestmentAccount);
+      }
+    } catch (err) {
+      const message = err instanceof ApiError 
+        ? `Failed to create investment transaction: ${err.message}` 
+        : 'Failed to create investment transaction';
+      setError(message);
+      console.error('Error creating investment transaction:', err);
+    }
+  };
+
   if (loading) {
     return (
       <div className="app">
@@ -161,17 +277,43 @@ function App() {
     );
   }
 
+  const investmentAccounts = accounts.filter(a => a.type === 'investment');
+
   return (
     <div className="app">
       <header className="app-header">
         <div className="header-content">
           <div>
-            <h1>Daily Spending Tracker</h1>
-            <p>Track your income and expenses</p>
+            <h1>Personal Finance Board</h1>
+            <p>Track your income, expenses, accounts, and investments</p>
           </div>
-          <button onClick={handleExportTransactions} className="export-btn">
-            Export JSON
-          </button>
+          <div className="header-actions">
+            <nav className="view-nav">
+              <button 
+                className={view === 'transactions' ? 'active' : ''} 
+                onClick={() => setView('transactions')}
+              >
+                Transactions
+              </button>
+              <button 
+                className={view === 'accounts' ? 'active' : ''} 
+                onClick={() => setView('accounts')}
+              >
+                Accounts
+              </button>
+              <button 
+                className={view === 'investments' ? 'active' : ''} 
+                onClick={() => setView('investments')}
+              >
+                Investments
+              </button>
+            </nav>
+            {view === 'transactions' && (
+              <button onClick={handleExportTransactions} className="export-btn">
+                Export JSON
+              </button>
+            )}
+          </div>
         </div>
       </header>
 
@@ -185,27 +327,108 @@ function App() {
           </div>
         )}
 
-        <SummaryCard summary={summary} />
+        {view === 'transactions' && (
+          <>
+            <SummaryCard summary={summary} />
+            <div className="content-section">
+              <div className="form-section">
+                <h2>{editingTransaction ? 'Edit Transaction' : 'Add Transaction'}</h2>
+                <TransactionForm
+                  onSubmit={editingTransaction ? handleEditTransaction : handleAddTransaction}
+                  initialTransaction={editingTransaction}
+                  onCancel={editingTransaction ? handleCancelEdit : undefined}
+                  transactions={transactions}
+                  accounts={accounts}
+                />
+              </div>
+              <div className="list-section">
+                <TransactionList
+                  transactions={transactions}
+                  onDelete={handleDeleteTransaction}
+                  onEdit={handleStartEdit}
+                />
+              </div>
+            </div>
+          </>
+        )}
 
-        <div className="content-section">
-          <div className="form-section">
-            <h2>{editingTransaction ? 'Edit Transaction' : 'Add Transaction'}</h2>
-            <TransactionForm
-              onSubmit={editingTransaction ? handleEditTransaction : handleAddTransaction}
-              initialTransaction={editingTransaction}
-              onCancel={editingTransaction ? handleCancelEdit : undefined}
-              transactions={transactions}
-            />
+        {view === 'accounts' && (
+          <div className="content-section">
+            <div className="form-section">
+              <h2>{editingAccount ? 'Edit Account' : 'Add Account'}</h2>
+              <AccountForm
+                onSubmit={editingAccount ? handleUpdateAccount : handleAddAccount}
+                initialAccount={editingAccount}
+                onCancel={editingAccount ? handleCancelEditAccount : undefined}
+              />
+            </div>
+            <div className="list-section">
+              <h2>Accounts</h2>
+              <AccountList
+                accounts={accounts}
+                onEdit={handleStartEditAccount}
+                onDelete={handleDeleteAccount}
+              />
+            </div>
           </div>
+        )}
 
-          <div className="list-section">
-            <TransactionList
-              transactions={transactions}
-              onDelete={handleDeleteTransaction}
-              onEdit={handleStartEdit}
-            />
+        {view === 'investments' && (
+          <div className="content-section">
+            {investmentAccounts.length === 0 ? (
+              <div className="empty-state">
+                <p>No investment accounts found. Create an investment account first.</p>
+                <button onClick={() => setView('accounts')} className="btn btn-primary">
+                  Go to Accounts
+                </button>
+              </div>
+            ) : (
+              <>
+                <div className="form-section">
+                  <h2>Select Investment Account</h2>
+                  <select
+                    value={selectedInvestmentAccount}
+                    onChange={(e) => setSelectedInvestmentAccount(e.target.value)}
+                    className="form-select"
+                  >
+                    <option value="">Select an investment account</option>
+                    {investmentAccounts.map(account => (
+                      <option key={account.id} value={account.id}>
+                        {account.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                {selectedInvestmentAccount && (
+                  <>
+                    <div className="form-section">
+                      <h2>Add Investment Transaction</h2>
+                      <InvestmentTransactionForm
+                        accounts={investmentAccounts}
+                        onSubmit={handleCreateInvestmentTransaction}
+                      />
+                    </div>
+
+                    {investmentSummary && (
+                      <InvestmentSummaryCard summary={investmentSummary} />
+                    )}
+
+                    <div className="list-section">
+                      <h2>Portfolio</h2>
+                      <PortfolioView holdings={holdings} />
+                    </div>
+
+                    <div className="list-section">
+                      <h2>Investment Transactions</h2>
+                      <InvestmentTransactionList transactions={investmentTransactions} />
+                    </div>
+                  </>
+                )}
+              </>
+            )}
           </div>
-        </div>
+        )}
       </main>
     </div>
   );

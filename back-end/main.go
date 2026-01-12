@@ -27,12 +27,16 @@ func main() {
 		log.Fatalf("Failed to run migrations: %v", err)
 	}
 
-	// Initialize repository
-	repo := repository.NewTransactionRepository(database.DB)
+	// Initialize repositories
+	transactionRepo := repository.NewTransactionRepository(database.DB)
+	accountRepo := repository.NewAccountRepository(database.DB)
+	investmentRepo := repository.NewInvestmentRepository(database.DB, accountRepo)
 
 	// Initialize handlers
-	transactionHandler := handlers.NewTransactionHandler(repo)
-	summaryHandler := handlers.NewSummaryHandler(repo)
+	transactionHandler := handlers.NewTransactionHandler(transactionRepo)
+	summaryHandler := handlers.NewSummaryHandler(transactionRepo)
+	accountHandler := handlers.NewAccountHandler(accountRepo)
+	investmentHandler := handlers.NewInvestmentHandler(investmentRepo, accountRepo)
 
 	// Setup router
 	router := gin.Default()
@@ -62,6 +66,26 @@ func main() {
 
 		// Summary route
 		api.GET("/summary", summaryHandler.GetSummary)
+
+		// Account routes
+		api.GET("/accounts", accountHandler.GetAllAccounts)
+		api.GET("/accounts/:id", accountHandler.GetAccount)
+		api.POST("/accounts", accountHandler.CreateAccount)
+		api.PUT("/accounts/:id", accountHandler.UpdateAccount)
+		api.DELETE("/accounts/:id", accountHandler.DeleteAccount)
+		api.GET("/accounts/:id/balance", accountHandler.GetAccountBalance)
+
+		// Investment routes
+		api.POST("/investments/transactions", investmentHandler.CreateInvestmentTransaction)
+		api.GET("/investments/transactions", investmentHandler.GetInvestmentTransactions)
+		api.GET("/investments/transactions/:id", investmentHandler.GetInvestmentTransaction)
+		api.PUT("/investments/transactions/:id", investmentHandler.UpdateInvestmentTransaction)
+		api.DELETE("/investments/transactions/:id", investmentHandler.DeleteInvestmentTransaction)
+		api.GET("/investments/holdings", investmentHandler.GetHoldings)
+		api.GET("/investments/holdings/:accountId", investmentHandler.GetHoldingsByAccount)
+		api.PUT("/investments/holdings/:id", investmentHandler.UpdateHolding)
+		api.GET("/investments/summary/:accountId", investmentHandler.GetInvestmentSummary)
+		api.GET("/investments/portfolio/:accountId", investmentHandler.GetPortfolio)
 	}
 
 	// Get port from environment or use default

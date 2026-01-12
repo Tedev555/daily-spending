@@ -101,6 +101,79 @@ func RunMigrations() error {
 		return fmt.Errorf("failed to create update trigger: %w", err)
 	}
 
+	// Run accounts migration
+	accountsSQL := `
+	-- Accounts table
+	CREATE TABLE IF NOT EXISTS accounts (
+		id TEXT PRIMARY KEY,
+		name VARCHAR(255) NOT NULL,
+		type VARCHAR(50) NOT NULL CHECK (type IN ('checking', 'savings', 'investment', 'credit', 'loan', 'cash')),
+		balance DECIMAL(15, 2) DEFAULT 0,
+		currency VARCHAR(3) DEFAULT 'USD',
+		created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+		updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+	);
+
+	CREATE INDEX IF NOT EXISTS idx_accounts_type ON accounts(type);
+
+	-- Add account_id to transactions (nullable for backward compatibility)
+	ALTER TABLE transactions ADD COLUMN IF NOT EXISTS account_id TEXT REFERENCES accounts(id) ON DELETE SET NULL;
+
+	CREATE INDEX IF NOT EXISTS idx_transactions_account_id ON transactions(account_id);
+	`
+
+	_, err = DB.Exec(ctx, accountsSQL)
+	if err != nil {
+		return fmt.Errorf("failed to create accounts table: %w", err)
+	}
+
+	// Run investments migration
+	investmentsSQL := `
+	-- Investment holdings table (current portfolio state)
+	CREATE TABLE IF NOT EXISTS investment_holdings (
+		id TEXT PRIMARY KEY,
+		account_id TEXT NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
+		symbol VARCHAR(20),
+		name VARCHAR(255),
+		quantity DECIMAL(15, 4) NOT NULL DEFAULT 0,
+		average_cost_basis DECIMAL(15, 2) NOT NULL DEFAULT 0,
+		current_price DECIMAL(15, 2),
+		last_updated TIMESTAMP,
+		created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+		updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+	);
+
+	CREATE INDEX IF NOT EXISTS idx_investment_holdings_account_id ON investment_holdings(account_id);
+	CREATE INDEX IF NOT EXISTS idx_investment_holdings_symbol ON investment_holdings(symbol);
+
+	-- Investment transactions table (detailed transaction history)
+	CREATE TABLE IF NOT EXISTS investment_transactions (
+		id TEXT PRIMARY KEY,
+		account_id TEXT NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
+		transaction_id TEXT REFERENCES transactions(id) ON DELETE SET NULL,
+		type VARCHAR(50) NOT NULL CHECK (type IN ('buy', 'sell', 'dividend', 'interest', 'fee', 'transfer_in', 'transfer_out')),
+		symbol VARCHAR(20),
+		quantity DECIMAL(15, 4),
+		price_per_share DECIMAL(15, 2),
+		total_amount DECIMAL(15, 2) NOT NULL,
+		fees DECIMAL(15, 2) DEFAULT 0,
+		realized_gain_loss DECIMAL(15, 2),
+		date DATE NOT NULL,
+		notes TEXT,
+		created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+	);
+
+	CREATE INDEX IF NOT EXISTS idx_investment_transactions_account_id ON investment_transactions(account_id);
+	CREATE INDEX IF NOT EXISTS idx_investment_transactions_date ON investment_transactions(date DESC);
+	CREATE INDEX IF NOT EXISTS idx_investment_transactions_symbol ON investment_transactions(symbol);
+	CREATE INDEX IF NOT EXISTS idx_investment_transactions_type ON investment_transactions(type);
+	`
+
+	_, err = DB.Exec(ctx, investmentsSQL)
+	if err != nil {
+		return fmt.Errorf("failed to create investment tables: %w", err)
+	}
+
 	return nil
 }
 

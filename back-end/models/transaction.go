@@ -17,6 +17,7 @@ type Transaction struct {
 	Date        time.Time       `json:"date" db:"date"`
 	Category    *string         `json:"category,omitempty" db:"category"`
 	Tags        []string        `json:"tags,omitempty" db:"tags"`
+	AccountID   *string         `json:"account_id,omitempty" db:"account_id"`
 	CreatedAt   time.Time       `json:"created_at" db:"created_at"`
 	UpdatedAt   time.Time       `json:"updated_at" db:"updated_at"`
 }
@@ -28,6 +29,7 @@ type CreateTransactionRequest struct {
 	Date        string   `json:"date" binding:"required"`
 	Category    *string  `json:"category,omitempty"`
 	Tags        []string `json:"tags,omitempty"`
+	AccountID   *string  `json:"account_id,omitempty"`
 }
 
 type UpdateTransactionRequest struct {
@@ -37,6 +39,7 @@ type UpdateTransactionRequest struct {
 	Date        string   `json:"date" binding:"required"`
 	Category    *string  `json:"category,omitempty"`
 	Tags        []string `json:"tags,omitempty"`
+	AccountID   *string  `json:"account_id,omitempty"`
 }
 
 type TransactionSummary struct {

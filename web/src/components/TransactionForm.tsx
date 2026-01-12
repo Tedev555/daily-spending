@@ -1,11 +1,13 @@
 import { useState, useEffect, useRef } from 'react';
-import { TransactionType, Transaction } from '../types';
+import { TransactionType, Transaction, Account } from '../types';
+import AccountSelector from './AccountSelector';
 
 interface TransactionFormProps {
-  onSubmit: (type: TransactionType, amount: number, description: string, category: string, date: string, tags: string[]) => void;
+  onSubmit: (type: TransactionType, amount: number, description: string, category: string, date: string, tags: string[], accountId?: string) => void;
   initialTransaction?: Transaction | null;
   onCancel?: () => void;
   transactions: Transaction[];
+  accounts?: Account[];
 }
 
 const categories = {
@@ -32,13 +34,14 @@ const getAllUniqueTags = (transactions: Transaction[]): string[] => {
   return Array.from(allTags).sort();
 };
 
-export default function TransactionForm({ onSubmit, initialTransaction, onCancel, transactions }: TransactionFormProps) {
+export default function TransactionForm({ onSubmit, initialTransaction, onCancel, transactions, accounts = [] }: TransactionFormProps) {
   const [type, setType] = useState<TransactionType>('spending');
   const [amount, setAmount] = useState('');
   const [description, setDescription] = useState('');
   const [category, setCategory] = useState('');
   const [date, setDate] = useState<string>(getTodayDate());
   const [tags, setTags] = useState<string[]>([]);
+  const [accountId, setAccountId] = useState('');
   const [tagInput, setTagInput] = useState('');
   const [tagSuggestions, setTagSuggestions] = useState<string[]>([]);
   const [showSuggestions, setShowSuggestions] = useState(false);
@@ -58,6 +61,7 @@ export default function TransactionForm({ onSubmit, initialTransaction, onCancel
       const day = String(dateObj.getDate()).padStart(2, '0');
       setDate(`${year}-${month}-${day}`);
       setTags(initialTransaction.tags || []);
+      setAccountId(initialTransaction.account_id || '');
       setTagInput('');
     } else {
       // Reset form when not editing
@@ -67,6 +71,7 @@ export default function TransactionForm({ onSubmit, initialTransaction, onCancel
       setCategory('');
       setDate(getTodayDate());
       setTags([]);
+      setAccountId('');
       setTagInput('');
     }
   }, [initialTransaction]);
@@ -165,7 +170,7 @@ export default function TransactionForm({ onSubmit, initialTransaction, onCancel
       if (trimmedTag && !finalTags.includes(trimmedTag)) {
         finalTags.push(trimmedTag);
       }
-      onSubmit(type, numAmount, description.trim(), category || 'Other', date, finalTags);
+      onSubmit(type, numAmount, description.trim(), category || 'Other', date, finalTags, accountId || undefined);
       // Form reset is handled by useEffect when initialTransaction changes
     }
   };
@@ -241,6 +246,17 @@ export default function TransactionForm({ onSubmit, initialTransaction, onCancel
           ))}
         </select>
       </div>
+
+      {accounts.length > 0 && (
+        <div className="form-group">
+          <label htmlFor="account">Account</label>
+          <AccountSelector
+            accounts={accounts}
+            value={accountId}
+            onChange={setAccountId}
+          />
+        </div>
+      )}
 
       <div className="form-group">
         <label htmlFor="tag">Tags</label>

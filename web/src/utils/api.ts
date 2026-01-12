@@ -1,4 +1,11 @@
-import { Transaction, TransactionSummary } from '../types';
+import { 
+  Transaction, 
+  TransactionSummary, 
+  Account, 
+  InvestmentTransaction, 
+  InvestmentHolding, 
+  InvestmentSummary 
+} from '../types';
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8080/api';
 
@@ -50,6 +57,7 @@ export const api = {
     date: string;
     category?: string;
     tags?: string[];
+    account_id?: string;
   }): Promise<Transaction> {
     return fetchApi<Transaction>('/transactions', {
       method: 'POST',
@@ -67,6 +75,7 @@ export const api = {
       date: string;
       category?: string;
       tags?: string[];
+      account_id?: string;
     }
   ): Promise<Transaction> {
     return fetchApi<Transaction>(`/transactions/${id}`, {
@@ -85,6 +94,101 @@ export const api = {
   // Get summary
   async getSummary(): Promise<TransactionSummary> {
     return fetchApi<TransactionSummary>('/summary');
+  },
+
+  // Account methods
+  async getAccounts(): Promise<Account[]> {
+    return fetchApi<Account[]>('/accounts');
+  },
+
+  async getAccount(id: string): Promise<Account> {
+    return fetchApi<Account>(`/accounts/${id}`);
+  },
+
+  async createAccount(data: {
+    name: string;
+    type: string;
+    balance?: number;
+    currency?: string;
+  }): Promise<Account> {
+    return fetchApi<Account>('/accounts', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    });
+  },
+
+  async updateAccount(id: string, data: {
+    name?: string;
+    balance?: number;
+    currency?: string;
+  }): Promise<Account> {
+    return fetchApi<Account>(`/accounts/${id}`, {
+      method: 'PUT',
+      body: JSON.stringify(data),
+    });
+  },
+
+  async deleteAccount(id: string): Promise<void> {
+    await fetchApi<void>(`/accounts/${id}`, {
+      method: 'DELETE',
+    });
+  },
+
+  // Investment methods
+  async createInvestmentTransaction(data: {
+    account_id: string;
+    transaction_id?: string;
+    type: string;
+    symbol?: string;
+    quantity?: number;
+    price_per_share?: number;
+    total_amount: number;
+    fees?: number;
+    date: string;
+    notes?: string;
+  }): Promise<InvestmentTransaction> {
+    return fetchApi<InvestmentTransaction>('/investments/transactions', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    });
+  },
+
+  async getInvestmentTransactions(accountId?: string): Promise<InvestmentTransaction[]> {
+    const url = accountId 
+      ? `/investments/transactions?account_id=${accountId}`
+      : '/investments/transactions';
+    return fetchApi<InvestmentTransaction[]>(url);
+  },
+
+  async getHoldings(accountId?: string): Promise<InvestmentHolding[]> {
+    const url = accountId 
+      ? `/investments/holdings?account_id=${accountId}`
+      : '/investments/holdings';
+    return fetchApi<InvestmentHolding[]>(url);
+  },
+
+  async updateHolding(id: string, data: {
+    current_price?: number;
+    name?: string;
+  }): Promise<InvestmentHolding> {
+    return fetchApi<InvestmentHolding>(`/investments/holdings/${id}`, {
+      method: 'PUT',
+      body: JSON.stringify(data),
+    });
+  },
+
+  async getInvestmentSummary(accountId: string): Promise<InvestmentSummary> {
+    return fetchApi<InvestmentSummary>(`/investments/summary/${accountId}`);
+  },
+
+  async getPortfolio(accountId: string): Promise<{
+    holdings: InvestmentHolding[];
+    portfolio_value: number;
+  }> {
+    return fetchApi<{
+      holdings: InvestmentHolding[];
+      portfolio_value: number;
+    }>(`/investments/portfolio/${accountId}`);
   },
 };
 
