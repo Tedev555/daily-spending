@@ -44,6 +44,7 @@ type UpdateTransactionRequest struct {
 }
 
 type TransactionSummary struct {
+	Currency      string  `json:"currency"`
 	TotalIncome   float64 `json:"totalIncome"`
 	TotalSpending float64 `json:"totalSpending"`
 	Balance       float64 `json:"balance"`

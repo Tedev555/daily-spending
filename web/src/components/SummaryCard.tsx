@@ -1,12 +1,32 @@
+import { useState, useEffect } from 'react';
 import { TransactionSummary } from '../types';
+import { api } from '../utils/api';
 
 interface SummaryCardProps {
   summary: TransactionSummary;
 }
 
 export default function SummaryCard({ summary }: SummaryCardProps) {
-  const currency = summary.currency || 'USD';
-  
+  const [mainCurrency, setMainCurrency] = useState<string>('USD');
+
+  useEffect(() => {
+    loadMainCurrency();
+  }, []);
+
+  const loadMainCurrency = async () => {
+    try {
+      const settings = await api.getUserSettings();
+      setMainCurrency(settings.main_currency || 'USD');
+    } catch (err) {
+      console.error('Error loading main currency:', err);
+      setMainCurrency('USD');
+    }
+  };
+
+  // Use the currency from summary (which should be main currency from backend)
+  // or fall back to loaded main currency if summary doesn't provide it
+  const currency = summary.currency || mainCurrency;
+
   const formatCurrency = (amount: number) => {
     return new Intl.NumberFormat('en-US', {
       style: 'currency',

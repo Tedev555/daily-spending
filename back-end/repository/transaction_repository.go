@@ -165,19 +165,40 @@ func (r *TransactionRepository) Delete(ctx context.Context, id string) error {
 	return nil
 }
 
-func (r *TransactionRepository) GetSummary(ctx context.Context) (*models.TransactionSummary, error) {
-	var summary models.TransactionSummary
-	err := r.db.QueryRow(ctx, `
+func (r *TransactionRepository) GetSummary(ctx context.Context) (map[string]*models.TransactionSummary, error) {
+	rows, err := r.db.Query(ctx, `
 		SELECT 
-			COALESCE(SUM(CASE WHEN type = 'income' THEN amount ELSE 0 END), 0) as total_income,
-			COALESCE(SUM(CASE WHEN type = 'spending' THEN amount ELSE 0 END), 0) as total_spending
-		FROM transactions
-	`).Scan(&summary.TotalIncome, &summary.TotalSpending)
-
+			COALESCE(a.currency, 'USD') as currency,
+			COALESCE(SUM(CASE WHEN t.type = 'income' THEN t.amount ELSE 0 END), 0) as total_income,
+			COALESCE(SUM(CASE WHEN t.type = 'spending' THEN t.amount ELSE 0 END), 0) as total_spending
+		FROM transactions t
+		LEFT JOIN accounts a ON t.account_id = a.id
+		GROUP BY COALESCE(a.currency, 'USD')
+	`)
 	if err != nil {
-		return nil, fmt.Errorf("failed to get summary: %w", err)
+		return nil, fmt.Errorf("failed to query summary: %w", err)
+	}
+	defer rows.Close()
+
+	summaries := make(map[string]*models.TransactionSummary)
+	for rows.Next() {
+		var summary models.TransactionSummary
+		err := rows.Scan(
+			&summary.Currency,
+			&summary.TotalIncome,
+			&summary.TotalSpending,
+		)
+		if err != nil {
+			return nil, fmt.Errorf("failed to scan summary: %w", err)
+		}
+		summary.Balance = summary.TotalIncome - summary.TotalSpending
+		summaries[summary.Currency] = &summary
 	}
 
-	summary.Balance = summary.TotalIncome - summary.TotalSpending
-	return &summary, nil
+	if err = rows.Err(); err != nil {
+		return nil, fmt.Errorf("failed to iterate summary rows: %w", err)
+	}
+
+	// If no transactions exist, return empty map
+	return summaries, nil
 }

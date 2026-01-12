@@ -10,8 +10,8 @@ import (
 )
 
 type SummaryHandler struct {
-	repo           *repository.TransactionRepository
-	accountRepo    *repository.AccountRepository
+	repo            *repository.TransactionRepository
+	accountRepo     *repository.AccountRepository
 	currencyService *services.CurrencyService
 }
 
@@ -25,7 +25,7 @@ func NewSummaryHandler(repo *repository.TransactionRepository, accountRepo *repo
 
 // GetSummary handles GET /api/summary
 func (h *SummaryHandler) GetSummary(c *gin.Context) {
-	summary, err := h.repo.GetSummary(c.Request.Context())
+	summariesByCurrency, err := h.repo.GetSummary(c.Request.Context())
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
 		return
@@ -40,7 +40,7 @@ func (h *SummaryHandler) GetSummary(c *gin.Context) {
 	// Get accounts and convert balances to main currency
 	accounts, err := h.accountRepo.GetAll(c.Request.Context())
 	today := time.Now()
-	
+
 	var totalAccountBalance float64
 	if err == nil {
 		for _, account := range accounts {
@@ -51,20 +51,25 @@ func (h *SummaryHandler) GetSummary(c *gin.Context) {
 		}
 	}
 
-	// For now, assume transactions are in USD (or we could enhance to get currency from account)
-	// Convert transaction summary to main currency
-	convertedIncome, _ := h.currencyService.ConvertToMain(c.Request.Context(), summary.TotalIncome, "USD", today)
-	convertedSpending, _ := h.currencyService.ConvertToMain(c.Request.Context(), summary.TotalSpending, "USD", today)
-	convertedBalance := convertedIncome - convertedSpending
+	// Convert each currency's summary to main currency
+	var totalIncome, totalSpending float64
+	for currency, summary := range summariesByCurrency {
+		convertedIncome, _ := h.currencyService.ConvertToMain(c.Request.Context(), summary.TotalIncome, currency, today)
+		convertedSpending, _ := h.currencyService.ConvertToMain(c.Request.Context(), summary.TotalSpending, currency, today)
+		totalIncome += convertedIncome
+		totalSpending += convertedSpending
+	}
+
+	convertedBalance := totalIncome - totalSpending
 
 	response := gin.H{
-		"totalIncome":        convertedIncome,
-		"totalSpending":      convertedSpending,
-		"balance":            convertedBalance,
+		"totalIncome":           totalIncome,
+		"totalSpending":         totalSpending,
+		"balance":               convertedBalance,
 		"total_account_balance": totalAccountBalance,
-		"currency":           mainCurrency,
+		"currency":              mainCurrency,
+		"summariesByCurrency":   summariesByCurrency, // Include per-currency breakdown
 	}
 
 	c.JSON(http.StatusOK, response)
 }
-
