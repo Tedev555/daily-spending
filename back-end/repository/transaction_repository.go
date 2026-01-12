@@ -21,9 +21,12 @@ func NewTransactionRepository(db *pgxpool.Pool) *TransactionRepository {
 
 func (r *TransactionRepository) GetAll(ctx context.Context) ([]models.Transaction, error) {
 	rows, err := r.db.Query(ctx, `
-		SELECT id, type, amount, description, date, category, tags, account_id, created_at, updated_at
-		FROM transactions
-		ORDER BY date DESC, created_at DESC
+		SELECT 
+			t.id, t.type, t.amount, t.description, t.date, t.category, t.tags, 
+			t.account_id, a.currency, t.created_at, t.updated_at
+		FROM transactions t
+		LEFT JOIN accounts a ON t.account_id = a.id
+		ORDER BY t.date DESC, t.created_at DESC
 	`)
 	if err != nil {
 		return nil, fmt.Errorf("failed to query transactions: %w", err)
@@ -42,6 +45,7 @@ func (r *TransactionRepository) GetAll(ctx context.Context) ([]models.Transactio
 			&t.Category,
 			&t.Tags,
 			&t.AccountID,
+			&t.Currency,
 			&t.CreatedAt,
 			&t.UpdatedAt,
 		)
@@ -57,9 +61,12 @@ func (r *TransactionRepository) GetAll(ctx context.Context) ([]models.Transactio
 func (r *TransactionRepository) GetByID(ctx context.Context, id string) (*models.Transaction, error) {
 	var t models.Transaction
 	err := r.db.QueryRow(ctx, `
-		SELECT id, type, amount, description, date, category, tags, account_id, created_at, updated_at
-		FROM transactions
-		WHERE id = $1
+		SELECT 
+			t.id, t.type, t.amount, t.description, t.date, t.category, t.tags, 
+			t.account_id, a.currency, t.created_at, t.updated_at
+		FROM transactions t
+		LEFT JOIN accounts a ON t.account_id = a.id
+		WHERE t.id = $1
 	`, id).Scan(
 		&t.ID,
 		&t.Type,
@@ -69,6 +76,7 @@ func (r *TransactionRepository) GetByID(ctx context.Context, id string) (*models
 		&t.Category,
 		&t.Tags,
 		&t.AccountID,
+		&t.Currency,
 		&t.CreatedAt,
 		&t.UpdatedAt,
 	)
@@ -99,29 +107,17 @@ func (r *TransactionRepository) Create(ctx context.Context, req models.CreateTra
 
 	txType := models.TransactionType(req.Type)
 
-	var t models.Transaction
-	err = r.db.QueryRow(ctx, `
+	_, err = r.db.Exec(ctx, `
 		INSERT INTO transactions (id, type, amount, description, date, category, tags, account_id, created_at, updated_at)
 		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
-		RETURNING id, type, amount, description, date, category, tags, account_id, created_at, updated_at
-	`, id, txType, req.Amount, req.Description, date, req.Category, tags, req.AccountID, now, now).Scan(
-		&t.ID,
-		&t.Type,
-		&t.Amount,
-		&t.Description,
-		&t.Date,
-		&t.Category,
-		&t.Tags,
-		&t.AccountID,
-		&t.CreatedAt,
-		&t.UpdatedAt,
-	)
+	`, id, txType, req.Amount, req.Description, date, req.Category, tags, req.AccountID, now, now)
 
 	if err != nil {
 		return nil, fmt.Errorf("failed to create transaction: %w", err)
 	}
 
-	return &t, nil
+	// Fetch the created transaction with currency
+	return r.GetByID(ctx, id)
 }
 
 func (r *TransactionRepository) Update(ctx context.Context, id string, req models.UpdateTransactionRequest) (*models.Transaction, error) {
@@ -137,33 +133,22 @@ func (r *TransactionRepository) Update(ctx context.Context, id string, req model
 
 	txType := models.TransactionType(req.Type)
 
-	var t models.Transaction
-	err = r.db.QueryRow(ctx, `
+	result, err := r.db.Exec(ctx, `
 		UPDATE transactions
 		SET type = $2, amount = $3, description = $4, date = $5, category = $6, tags = $7, account_id = $8, updated_at = CURRENT_TIMESTAMP
 		WHERE id = $1
-		RETURNING id, type, amount, description, date, category, tags, account_id, created_at, updated_at
-	`, id, txType, req.Amount, req.Description, date, req.Category, tags, req.AccountID).Scan(
-		&t.ID,
-		&t.Type,
-		&t.Amount,
-		&t.Description,
-		&t.Date,
-		&t.Category,
-		&t.Tags,
-		&t.AccountID,
-		&t.CreatedAt,
-		&t.UpdatedAt,
-	)
+	`, id, txType, req.Amount, req.Description, date, req.Category, tags, req.AccountID)
 
-	if err == pgx.ErrNoRows {
-		return nil, fmt.Errorf("transaction not found")
-	}
 	if err != nil {
 		return nil, fmt.Errorf("failed to update transaction: %w", err)
 	}
 
-	return &t, nil
+	if result.RowsAffected() == 0 {
+		return nil, fmt.Errorf("transaction not found")
+	}
+
+	// Fetch the updated transaction with currency
+	return r.GetByID(ctx, id)
 }
 
 func (r *TransactionRepository) Delete(ctx context.Context, id string) error {
@@ -196,4 +181,3 @@ func (r *TransactionRepository) GetSummary(ctx context.Context) (*models.Transac
 	summary.Balance = summary.TotalIncome - summary.TotalSpending
 	return &summary, nil
 }
-

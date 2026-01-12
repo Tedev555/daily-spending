@@ -18,6 +18,7 @@ type Transaction struct {
 	Category    *string         `json:"category,omitempty" db:"category"`
 	Tags        []string        `json:"tags,omitempty" db:"tags"`
 	AccountID   *string         `json:"account_id,omitempty" db:"account_id"`
+	Currency    *string         `json:"currency,omitempty" db:"currency"`
 	CreatedAt   time.Time       `json:"created_at" db:"created_at"`
 	UpdatedAt   time.Time       `json:"updated_at" db:"updated_at"`
 }
@@ -47,4 +48,3 @@ type TransactionSummary struct {
 	TotalSpending float64 `json:"totalSpending"`
 	Balance       float64 `json:"balance"`
 }
-

@@ -16,10 +16,10 @@ export default function TransactionList({ transactions, onDelete, onEdit }: Tran
     });
   };
 
-  const formatAmount = (amount: number) => {
+  const formatAmount = (amount: number, currency?: string) => {
     return new Intl.NumberFormat('en-US', {
       style: 'currency',
-      currency: 'USD',
+      currency: currency || 'USD',
     }).format(amount);
   };
 
@@ -48,7 +48,7 @@ export default function TransactionList({ transactions, onDelete, onEdit }: Tran
                 <span className="transaction-description">{transaction.description}</span>
                 <span className={`transaction-amount ${transaction.type}`}>
                   {transaction.type === 'income' ? '+' : '-'}
-                  {formatAmount(transaction.amount)}
+                  {formatAmount(transaction.amount, transaction.currency)}
                 </span>
               </div>
               <div className="transaction-meta">

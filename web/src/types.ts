@@ -9,6 +9,7 @@ export interface Transaction {
   category?: string;
   tags?: string[];
   account_id?: string;
+  currency?: string;
 }
 
 export interface TransactionSummary {
