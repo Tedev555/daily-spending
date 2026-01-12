@@ -12,14 +12,16 @@ import (
 )
 
 type InvestmentRepository struct {
-	db          *pgxpool.Pool
-	accountRepo *AccountRepository
+	db              *pgxpool.Pool
+	accountRepo     *AccountRepository
+	transactionRepo *TransactionRepository
 }
 
-func NewInvestmentRepository(db *pgxpool.Pool, accountRepo *AccountRepository) *InvestmentRepository {
+func NewInvestmentRepository(db *pgxpool.Pool, accountRepo *AccountRepository, transactionRepo *TransactionRepository) *InvestmentRepository {
 	return &InvestmentRepository{
-		db:          db,
-		accountRepo: accountRepo,
+		db:              db,
+		accountRepo:     accountRepo,
+		transactionRepo: transactionRepo,
 	}
 }
 
@@ -39,12 +41,122 @@ func (r *InvestmentRepository) CreateInvestmentTransaction(ctx context.Context, 
 		realizedGainLoss = req.RealizedGainLoss
 	}
 
+	// For buy transactions, create a spending transaction first
+	// For sell transactions, create an income transaction first
+	// For dividend/interest, create an income transaction
+	// For fee, create a spending transaction
+	var transactionID *string
+	if req.Type == "buy" {
+		// Create spending transaction
+		description := "Investment purchase"
+		if req.Symbol != nil {
+			description = fmt.Sprintf("Investment purchase: %s", *req.Symbol)
+		}
+		if req.Notes != nil && *req.Notes != "" {
+			description = fmt.Sprintf("%s - %s", description, *req.Notes)
+		}
+
+		investmentCategory := "Investment"
+		spendingTx := models.CreateTransactionRequest{
+			Type:        "spending",
+			Amount:      req.TotalAmount + req.Fees,
+			Description: description,
+			Date:        req.Date,
+			Category:    &investmentCategory,
+			AccountID:   &req.AccountID,
+		}
+
+		createdTx, err := r.transactionRepo.Create(ctx, spendingTx)
+		if err != nil {
+			return nil, fmt.Errorf("failed to create spending transaction: %w", err)
+		}
+		transactionID = &createdTx.ID
+	} else if req.Type == "sell" {
+		// Create income transaction
+		description := "Investment sale"
+		if req.Symbol != nil {
+			description = fmt.Sprintf("Investment sale: %s", *req.Symbol)
+		}
+		if req.Notes != nil && *req.Notes != "" {
+			description = fmt.Sprintf("%s - %s", description, *req.Notes)
+		}
+
+		investmentCategory := "Investment"
+		incomeTx := models.CreateTransactionRequest{
+			Type:        "income",
+			Amount:      req.TotalAmount - req.Fees, // Net proceeds after fees
+			Description: description,
+			Date:        req.Date,
+			Category:    &investmentCategory,
+			AccountID:   &req.AccountID,
+		}
+
+		createdTx, err := r.transactionRepo.Create(ctx, incomeTx)
+		if err != nil {
+			return nil, fmt.Errorf("failed to create income transaction: %w", err)
+		}
+		transactionID = &createdTx.ID
+	} else if req.Type == "dividend" || req.Type == "interest" {
+		// Create income transaction
+		description := fmt.Sprintf("Investment %s", req.Type)
+		if req.Symbol != nil {
+			description = fmt.Sprintf("Investment %s: %s", req.Type, *req.Symbol)
+		}
+		if req.Notes != nil && *req.Notes != "" {
+			description = fmt.Sprintf("%s - %s", description, *req.Notes)
+		}
+
+		investmentCategory := "Investment"
+		incomeTx := models.CreateTransactionRequest{
+			Type:        "income",
+			Amount:      req.TotalAmount,
+			Description: description,
+			Date:        req.Date,
+			Category:    &investmentCategory,
+			AccountID:   &req.AccountID,
+		}
+
+		createdTx, err := r.transactionRepo.Create(ctx, incomeTx)
+		if err != nil {
+			return nil, fmt.Errorf("failed to create income transaction: %w", err)
+		}
+		transactionID = &createdTx.ID
+	} else if req.Type == "fee" {
+		// Create spending transaction
+		description := "Investment fee"
+		if req.Symbol != nil {
+			description = fmt.Sprintf("Investment fee: %s", *req.Symbol)
+		}
+		if req.Notes != nil && *req.Notes != "" {
+			description = fmt.Sprintf("%s - %s", description, *req.Notes)
+		}
+
+		investmentCategory := "Investment"
+		spendingTx := models.CreateTransactionRequest{
+			Type:        "spending",
+			Amount:      req.TotalAmount,
+			Description: description,
+			Date:        req.Date,
+			Category:    &investmentCategory,
+			AccountID:   &req.AccountID,
+		}
+
+		createdTx, err := r.transactionRepo.Create(ctx, spendingTx)
+		if err != nil {
+			return nil, fmt.Errorf("failed to create spending transaction: %w", err)
+		}
+		transactionID = &createdTx.ID
+	} else if req.TransactionID != nil {
+		// Use provided transaction_id if it exists
+		transactionID = req.TransactionID
+	}
+
 	var inv models.InvestmentTransaction
 	err = r.db.QueryRow(ctx, `
 		INSERT INTO investment_transactions (id, account_id, transaction_id, type, symbol, quantity, price_per_share, total_amount, fees, realized_gain_loss, date, notes, created_at)
 		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
 		RETURNING id, account_id, transaction_id, type, symbol, quantity, price_per_share, total_amount, fees, realized_gain_loss, date, notes, created_at
-	`, id, req.AccountID, req.TransactionID, invType, req.Symbol, req.Quantity, req.PricePerShare, req.TotalAmount, req.Fees, realizedGainLoss, date, req.Notes, now).Scan(
+	`, id, req.AccountID, transactionID, invType, req.Symbol, req.Quantity, req.PricePerShare, req.TotalAmount, req.Fees, realizedGainLoss, date, req.Notes, now).Scan(
 		&inv.ID,
 		&inv.AccountID,
 		&inv.TransactionID,
@@ -70,33 +182,17 @@ func (r *InvestmentRepository) CreateInvestmentTransaction(ctx context.Context, 
 		if err != nil {
 			return nil, fmt.Errorf("failed to update holding: %w", err)
 		}
-		// Update account balance (decrease)
-		err = r.accountRepo.UpdateBalance(ctx, req.AccountID, -(req.TotalAmount + req.Fees))
-		if err != nil {
-			return nil, fmt.Errorf("failed to update account balance: %w", err)
-		}
+		// Account balance is updated via the spending transaction created above
 	} else if req.Type == "sell" && req.Symbol != nil && req.Quantity != nil && req.PricePerShare != nil {
 		err = r.updateHoldingOnSell(ctx, req.AccountID, *req.Symbol, *req.Quantity, *req.PricePerShare)
 		if err != nil {
 			return nil, fmt.Errorf("failed to update holding: %w", err)
 		}
-		// Update account balance (increase)
-		err = r.accountRepo.UpdateBalance(ctx, req.AccountID, req.TotalAmount - req.Fees)
-		if err != nil {
-			return nil, fmt.Errorf("failed to update account balance: %w", err)
-		}
+		// Account balance is updated via the income transaction created above
 	} else if req.Type == "dividend" || req.Type == "interest" {
-		// Update account balance (increase)
-		err = r.accountRepo.UpdateBalance(ctx, req.AccountID, req.TotalAmount)
-		if err != nil {
-			return nil, fmt.Errorf("failed to update account balance: %w", err)
-		}
+		// Account balance is updated via the income transaction created above
 	} else if req.Type == "fee" {
-		// Update account balance (decrease)
-		err = r.accountRepo.UpdateBalance(ctx, req.AccountID, -req.TotalAmount)
-		if err != nil {
-			return nil, fmt.Errorf("failed to update account balance: %w", err)
-		}
+		// Account balance is updated via the spending transaction created above
 	}
 
 	return &inv, nil

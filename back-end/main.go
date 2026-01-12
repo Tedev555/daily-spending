@@ -31,7 +31,7 @@ func main() {
 	// Initialize repositories
 	transactionRepo := repository.NewTransactionRepository(database.DB)
 	accountRepo := repository.NewAccountRepository(database.DB)
-	investmentRepo := repository.NewInvestmentRepository(database.DB, accountRepo)
+	investmentRepo := repository.NewInvestmentRepository(database.DB, accountRepo, transactionRepo)
 	settingsRepo := repository.NewUserSettingsRepository(database.DB)
 	rateRepo := repository.NewExchangeRateRepository(database.DB)
 
@@ -116,4 +116,3 @@ func main() {
 		log.Fatalf("Failed to start server: %v", err)
 	}
 }
-
