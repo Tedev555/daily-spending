@@ -40,10 +40,28 @@ async function fetchApi<T>(
 }
 
 export const api = {
-  // Get all transactions
-  async getTransactions(): Promise<Transaction[]> {
-    const result = await fetchApi<Transaction[] | null>('/transactions');
+  // Get all transactions (optionally filtered by date range)
+  async getTransactions(startDate?: string, endDate?: string): Promise<Transaction[]> {
+    let endpoint = '/transactions';
+    if (startDate && endDate) {
+      endpoint += `?start_date=${startDate}&end_date=${endDate}`;
+    }
+    const result = await fetchApi<Transaction[] | null>(endpoint);
     return result || [];
+  },
+
+  // Get category summary for a date range
+  async getCategorySummary(startDate: string, endDate: string): Promise<{ categories: { category: string; spending: number; income: number }[] }> {
+    return fetchApi<{ categories: { category: string; spending: number; income: number }[] }>(
+      `/transactions/summary?start_date=${startDate}&end_date=${endDate}`
+    );
+  },
+
+  // Get monthly trends
+  async getMonthlyTrends(months: number = 6): Promise<{ trends: { month: string; income: number; spending: number }[] }> {
+    return fetchApi<{ trends: { month: string; income: number; spending: number }[] }>(
+      `/transactions/trends?months=${months}`
+    );
   },
 
   // Get a single transaction

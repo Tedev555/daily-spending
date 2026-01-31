@@ -71,6 +71,8 @@ func main() {
 		api.POST("/transactions", transactionHandler.CreateTransaction)
 		api.PUT("/transactions/:id", transactionHandler.UpdateTransaction)
 		api.DELETE("/transactions/:id", transactionHandler.DeleteTransaction)
+		api.GET("/transactions/summary", transactionHandler.GetCategorySummary)
+		api.GET("/transactions/trends", transactionHandler.GetMonthlyTrends)
 
 		// Summary route
 		api.GET("/summary", summaryHandler.GetSummary)

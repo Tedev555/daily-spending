@@ -15,6 +15,7 @@ import InvestmentTransactionList from './components/InvestmentTransactionList';
 import CurrencySettings from './components/CurrencySettings';
 import ExchangeRateForm from './components/ExchangeRateForm';
 import ExchangeRateList from './components/ExchangeRateList';
+import DashboardSection from './components/DashboardSection';
 
 type View = 'transactions' | 'accounts' | 'investments';
 
@@ -446,7 +447,10 @@ function App() {
 
         {view === 'transactions' && (
           <>
-            <SummaryCard summary={summary} />
+            <DashboardSection
+              onTransactionsChange={setTransactions}
+              onSummaryChange={setSummary}
+            />
             <div className="content-section">
               <div className="form-section">
                 <h2>{editingTransaction ? 'Edit Transaction' : 'Add Transaction'}</h2>

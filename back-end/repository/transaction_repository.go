@@ -202,3 +202,118 @@ func (r *TransactionRepository) GetSummary(ctx context.Context) (map[string]*mod
 	// If no transactions exist, return empty map
 	return summaries, nil
 }
+
+// GetByDateRange retrieves transactions within a date range
+func (r *TransactionRepository) GetByDateRange(ctx context.Context, startDate, endDate time.Time) ([]models.Transaction, error) {
+	rows, err := r.db.Query(ctx, `
+		SELECT 
+			t.id, t.type, t.amount, t.description, t.date, t.category, t.tags, 
+			t.account_id, a.currency, t.created_at, t.updated_at
+		FROM transactions t
+		LEFT JOIN accounts a ON t.account_id = a.id
+		WHERE t.date >= $1 AND t.date <= $2
+		ORDER BY t.date DESC, t.created_at DESC
+	`, startDate, endDate)
+	if err != nil {
+		return nil, fmt.Errorf("failed to query transactions by date range: %w", err)
+	}
+	defer rows.Close()
+
+	var transactions []models.Transaction
+	for rows.Next() {
+		var t models.Transaction
+		err := rows.Scan(
+			&t.ID,
+			&t.Type,
+			&t.Amount,
+			&t.Description,
+			&t.Date,
+			&t.Category,
+			&t.Tags,
+			&t.AccountID,
+			&t.Currency,
+			&t.CreatedAt,
+			&t.UpdatedAt,
+		)
+		if err != nil {
+			return nil, fmt.Errorf("failed to scan transaction: %w", err)
+		}
+		transactions = append(transactions, t)
+	}
+
+	return transactions, rows.Err()
+}
+
+// CategorySummary represents spending/income by category
+type CategorySummary struct {
+	Category string  `json:"category"`
+	Spending float64 `json:"spending"`
+	Income   float64 `json:"income"`
+}
+
+// GetCategorySummary retrieves spending and income grouped by category
+func (r *TransactionRepository) GetCategorySummary(ctx context.Context, startDate, endDate time.Time) ([]CategorySummary, error) {
+	rows, err := r.db.Query(ctx, `
+		SELECT 
+			COALESCE(t.category, 'Uncategorized') as category,
+			COALESCE(SUM(CASE WHEN t.type = 'spending' THEN t.amount ELSE 0 END), 0) as spending,
+			COALESCE(SUM(CASE WHEN t.type = 'income' THEN t.amount ELSE 0 END), 0) as income
+		FROM transactions t
+		WHERE t.date >= $1 AND t.date <= $2
+		GROUP BY t.category
+		ORDER BY spending DESC, income DESC
+	`, startDate, endDate)
+	if err != nil {
+		return nil, fmt.Errorf("failed to query category summary: %w", err)
+	}
+	defer rows.Close()
+
+	var summaries []CategorySummary
+	for rows.Next() {
+		var s CategorySummary
+		err := rows.Scan(&s.Category, &s.Spending, &s.Income)
+		if err != nil {
+			return nil, fmt.Errorf("failed to scan category summary: %w", err)
+		}
+		summaries = append(summaries, s)
+	}
+
+	return summaries, rows.Err()
+}
+
+// MonthlyTrend represents aggregated data for a month
+type MonthlyTrend struct {
+	Month    string  `json:"month"`
+	Income   float64 `json:"income"`
+	Spending float64 `json:"spending"`
+}
+
+// GetMonthlyTrends retrieves monthly aggregated income and spending for the last N months
+func (r *TransactionRepository) GetMonthlyTrends(ctx context.Context, months int) ([]MonthlyTrend, error) {
+	rows, err := r.db.Query(ctx, `
+		SELECT 
+			TO_CHAR(t.date, 'YYYY-MM') as month,
+			COALESCE(SUM(CASE WHEN t.type = 'income' THEN t.amount ELSE 0 END), 0) as income,
+			COALESCE(SUM(CASE WHEN t.type = 'spending' THEN t.amount ELSE 0 END), 0) as spending
+		FROM transactions t
+		WHERE t.date >= DATE_TRUNC('month', CURRENT_DATE - INTERVAL '1 month' * $1)
+		GROUP BY TO_CHAR(t.date, 'YYYY-MM')
+		ORDER BY month ASC
+	`, months)
+	if err != nil {
+		return nil, fmt.Errorf("failed to query monthly trends: %w", err)
+	}
+	defer rows.Close()
+
+	var trends []MonthlyTrend
+	for rows.Next() {
+		var t MonthlyTrend
+		err := rows.Scan(&t.Month, &t.Income, &t.Spending)
+		if err != nil {
+			return nil, fmt.Errorf("failed to scan monthly trend: %w", err)
+		}
+		trends = append(trends, t)
+	}
+
+	return trends, rows.Err()
+}
