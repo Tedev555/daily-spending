@@ -1,6 +1,8 @@
 import { useState, useEffect } from 'react';
 import { Transaction, TransactionSummary, Account, InvestmentTransaction, InvestmentHolding, InvestmentSummary, ExchangeRate } from './types';
 import { api, ApiError } from './utils/api';
+import Sidebar from './components/Sidebar';
+import QuickStats from './components/QuickStats';
 import TransactionForm from './components/TransactionForm';
 import TransactionList from './components/TransactionList';
 import SummaryCard from './components/SummaryCard';
@@ -407,52 +409,30 @@ function App() {
 
   if (loading) {
     return (
-      <div className="app">
-        <header className="app-header">
-          <h1>Daily Spending Tracker</h1>
-          <p>Track your income and expenses</p>
-        </header>
-        <main className="app-main">
-          <div className="loading-state">
-            <p>Loading...</p>
-          </div>
-        </main>
-      </div>
+      <>
+        <Sidebar activeView={view} onViewChange={setView} />
+        <div className="app-container">
+          <header className="app-header">
+            <h1>Personal Finance Board</h1>
+          </header>
+          <main className="app-main">
+            <div className="loading-state">
+              <p>Loading...</p>
+            </div>
+          </main>
+        </div>
+      </>
     );
   }
 
   return (
-    <div className="app">
-      <header className="app-header">
-        <div className="header-content">
-          <div>
-            <h1>Personal Finance Board</h1>
-            <p>Track your income, expenses, accounts, and investments</p>
-          </div>
-          <div className="header-actions">
-            <nav className="view-nav">
-              <button
-                className={view === 'transactions' ? 'active' : ''}
-                onClick={() => setView('transactions')}
-              >
-                Transactions
-              </button>
-              <button
-                className={view === 'accounts' ? 'active' : ''}
-                onClick={() => setView('accounts')}
-              >
-                Accounts
-              </button>
-              <button
-                className={view === 'investments' ? 'active' : ''}
-                onClick={() => setView('investments')}
-              >
-                Investments
-              </button>
-            </nav>
-          </div>
-        </div>
-      </header>
+    <>
+      <Sidebar activeView={view} onViewChange={setView} />
+      <div className="app-container">
+        <header className="app-header">
+          <h1>Personal Finance Board</h1>
+          <QuickStats summary={summary} accounts={accounts} />
+        </header>
 
       <main className="app-main">
         {error && (
@@ -589,7 +569,8 @@ function App() {
           </div>
         )}
       </main>
-    </div>
+      </div>
+    </>
   );
 }
 

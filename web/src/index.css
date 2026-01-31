@@ -5,6 +5,7 @@
 }
 
 :root {
+  /* Colors */
   --primary-color: #6366f1;
   --income-color: #10b981;
   --spending-color: #ef4444;
@@ -13,8 +14,36 @@
   --text-primary: #111827;
   --text-secondary: #6b7280;
   --border-color: #e5e7eb;
-  --shadow: 0 1px 3px 0 rgb(0 0 0 / 0.1), 0 1px 2px -1px rgb(0 0 0 / 0.1);
-  --shadow-lg: 0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1);
+
+  /* Shadows */
+  --shadow-sm: 0 1px 2px 0 rgba(0, 0, 0, 0.05);
+  --shadow: 0 2px 8px 0 rgba(0, 0, 0, 0.08);
+  --shadow-md: 0 4px 12px 0 rgba(0, 0, 0, 0.1);
+  --shadow-lg: 0 8px 24px 0 rgba(0, 0, 0, 0.12);
+  --shadow-xl: 0 16px 32px 0 rgba(0, 0, 0, 0.16);
+
+  /* Spacing Scale */
+  --space-xs: 0.25rem;
+  --space-sm: 0.5rem;
+  --space-md: 1rem;
+  --space-lg: 1.5rem;
+  --space-xl: 2rem;
+  --space-2xl: 3rem;
+  --space-3xl: 4rem;
+
+  /* Component Sizes */
+  --sidebar-width: 200px;
+  --sidebar-collapsed-width: 60px;
+  --form-width: 320px;
+  --header-height: 80px;
+  --card-header-height: 60px;
+
+  /* Border Radius */
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --radius-xl: 20px;
+  --radius-full: 9999px;
 }
 
 body {
@@ -30,9 +59,6 @@ body {
 
 .app {
   min-height: 100vh;
-  max-width: 1200px;
-  margin: 0 auto;
-  padding: 2rem 1rem;
 }
 
 .app-header {
@@ -101,16 +127,43 @@ body {
 }
 
 .summary-card {
+  position: relative;
   background: var(--card-bg);
-  border-radius: 12px;
-  padding: 1.5rem;
+  border-radius: var(--radius-lg);
+  padding: var(--space-lg);
   box-shadow: var(--shadow);
-  transition: transform 0.2s, box-shadow 0.2s;
+  border: 1px solid rgba(0, 0, 0, 0.04);
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  overflow: hidden;
+}
+
+.summary-card::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 3px;
+  background: var(--primary-color);
+  opacity: 0;
+  transition: opacity 0.3s;
 }
 
 .summary-card:hover {
-  transform: translateY(-2px);
+  transform: translateY(-4px);
   box-shadow: var(--shadow-lg);
+}
+
+.summary-card:hover::before {
+  opacity: 1;
+}
+
+.summary-card.income::before {
+  background: var(--income-color);
+}
+
+.summary-card.spending::before {
+  background: var(--spending-color);
 }
 
 .summary-label {
@@ -149,7 +202,7 @@ body {
 
 @media (min-width: 768px) {
   .content-section {
-    grid-template-columns: 300px 1fr;
+    grid-template-columns: 320px 1fr;
   }
 }
 
@@ -583,5 +636,425 @@ body {
 
 .retry-btn:hover {
   background: #dc2626;
+}
+
+/* ===== Navigation Styles ===== */
+.view-nav {
+  display: flex;
+  gap: var(--space-sm);
+}
+
+.view-nav button {
+  padding: 0.75rem 1.5rem;
+  background: transparent;
+  border: 2px solid transparent;
+  border-radius: var(--radius-sm);
+  font-size: 1rem;
+  font-weight: 500;
+  color: var(--text-secondary);
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.view-nav button:hover {
+  color: var(--text-primary);
+  background: var(--bg-color);
+}
+
+.view-nav button.active {
+  color: var(--primary-color);
+  background: rgba(99, 102, 241, 0.1);
+  border-color: var(--primary-color);
+}
+
+/* ===== Button Styles ===== */
+.btn {
+  padding: 0.75rem 1.5rem;
+  border-radius: var(--radius-sm);
+  font-size: 0.875rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.2s;
+  border: none;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-sm);
+}
+
+.btn-primary {
+  background: var(--primary-color);
+  color: white;
+}
+
+.btn-primary:hover {
+  background: #4f46e5;
+  transform: translateY(-1px);
+}
+
+.btn-secondary {
+  background: var(--bg-color);
+  color: var(--text-primary);
+  border: 1px solid var(--border-color);
+}
+
+.btn-secondary:hover {
+  background: #e5e7eb;
+}
+
+.btn-danger {
+  background: var(--spending-color);
+  color: white;
+}
+
+.btn-danger:hover {
+  background: #dc2626;
+}
+
+.btn-sm {
+  padding: 0.5rem 1rem;
+  font-size: 0.75rem;
+}
+
+/* ===== Badge Styles ===== */
+.badge {
+  display: inline-block;
+  padding: 0.25rem 0.75rem;
+  border-radius: 12px;
+  font-size: 0.75rem;
+  font-weight: 500;
+}
+
+.badge-default {
+  background: var(--bg-color);
+  color: var(--text-secondary);
+}
+
+.badge-checking {
+  background: #dbeafe;
+  color: #1e40af;
+}
+
+.badge-savings {
+  background: #d1fae5;
+  color: #065f46;
+}
+
+.badge-investment {
+  background: #ede9fe;
+  color: #6d28d9;
+}
+
+.badge-credit {
+  background: #fee2e2;
+  color: #991b1b;
+}
+
+.badge-loan {
+  background: #fef3c7;
+  color: #92400e;
+}
+
+.badge-cash {
+  background: #d1fae5;
+  color: #065f46;
+}
+
+/* ===== Table Styles ===== */
+.transactions-table {
+  width: 100%;
+  border-collapse: collapse;
+  background: white;
+}
+
+.transactions-table thead {
+  background: var(--bg-color);
+}
+
+.transactions-table th {
+  text-align: left;
+  padding: 1rem;
+  font-weight: 600;
+  color: var(--text-primary);
+  border-bottom: 2px solid var(--border-color);
+}
+
+.transactions-table td {
+  padding: 1rem;
+  border-bottom: 1px solid var(--border-color);
+}
+
+.transactions-table tbody tr:hover {
+  background: var(--bg-color);
+}
+
+.transactions-table .positive {
+  color: var(--income-color);
+  font-weight: 600;
+}
+
+.transactions-table .negative {
+  color: var(--spending-color);
+  font-weight: 600;
+}
+
+.action-buttons {
+  display: flex;
+  gap: var(--space-sm);
+}
+
+/* ===== Sidebar Styles ===== */
+.sidebar {
+  position: fixed;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: var(--sidebar-width);
+  background: var(--card-bg);
+  border-right: 1px solid var(--border-color);
+  padding: var(--space-xl) 0;
+  z-index: 100;
+  transition: width 0.3s ease;
+  box-shadow: var(--shadow-sm);
+}
+
+.sidebar__header {
+  padding: 0 var(--space-lg);
+  margin-bottom: var(--space-xl);
+}
+
+.sidebar__logo {
+  font-size: 1.25rem;
+  font-weight: 700;
+  color: var(--primary-color);
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+}
+
+.sidebar__nav {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+.sidebar__nav-item {
+  position: relative;
+}
+
+.sidebar__nav-link {
+  display: flex;
+  align-items: center;
+  gap: var(--space-md);
+  padding: var(--space-md) var(--space-lg);
+  color: var(--text-secondary);
+  text-decoration: none;
+  font-weight: 500;
+  transition: all 0.2s;
+  cursor: pointer;
+  border: none;
+  background: transparent;
+  width: 100%;
+  text-align: left;
+  font-size: 1rem;
+}
+
+.sidebar__nav-link:hover {
+  color: var(--text-primary);
+  background: var(--bg-color);
+}
+
+.sidebar__nav-link.active {
+  color: var(--primary-color);
+  background: rgba(99, 102, 241, 0.1);
+}
+
+.sidebar__nav-link.active::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 3px;
+  background: var(--primary-color);
+}
+
+.sidebar__icon {
+  font-size: 1.25rem;
+  width: 24px;
+  height: 24px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+/* App container with sidebar */
+.app-container {
+  margin-left: var(--sidebar-width);
+  min-height: 100vh;
+  padding: var(--space-xl);
+  transition: margin-left 0.3s ease;
+}
+
+/* ===== Quick Stats Styles ===== */
+.quick-stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: var(--space-md);
+  margin: var(--space-lg) 0;
+  padding: var(--space-lg);
+  background: var(--card-bg);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-sm);
+}
+
+.quick-stat {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  padding: var(--space-sm);
+}
+
+.quick-stat__icon {
+  font-size: 2rem;
+  width: 48px;
+  height: 48px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--bg-color);
+  border-radius: var(--radius-md);
+  flex-shrink: 0;
+}
+
+.quick-stat__content {
+  flex: 1;
+}
+
+.quick-stat__label {
+  font-size: 0.75rem;
+  color: var(--text-secondary);
+  font-weight: 500;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.quick-stat__value {
+  font-size: 1.25rem;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.quick-stat--income .quick-stat__value {
+  color: var(--income-color);
+}
+
+.quick-stat--spending .quick-stat__value {
+  color: var(--spending-color);
+}
+
+/* Summary Card Enhancements */
+.summary-card__header {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  margin-bottom: var(--space-md);
+}
+
+.summary-card__icon {
+  font-size: 1.5rem;
+  width: 32px;
+  height: 32px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--bg-color);
+  border-radius: var(--radius-md);
+  flex-shrink: 0;
+}
+
+.summary-value {
+  font-size: 2rem;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+/* ===== Icon Utility Classes ===== */
+.icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
+}
+
+.icon--sm {
+  font-size: 1rem;
+}
+
+.icon--md {
+  font-size: 1.25rem;
+}
+
+.icon--lg {
+  font-size: 1.5rem;
+}
+
+.icon--xl {
+  font-size: 2rem;
+}
+
+.icon--primary {
+  color: var(--primary-color);
+}
+
+.icon--income {
+  color: var(--income-color);
+}
+
+.icon--spending {
+  color: var(--spending-color);
+}
+
+.icon--secondary {
+  color: var(--text-secondary);
+}
+
+/* ===== Responsive: Sidebar ===== */
+@media (max-width: 768px) {
+  .sidebar {
+    width: var(--sidebar-collapsed-width);
+  }
+
+  .sidebar__header {
+    padding: 0 var(--space-md);
+  }
+
+  .sidebar__logo span {
+    display: none;
+  }
+
+  .sidebar__nav-link span {
+    display: none;
+  }
+
+  .sidebar__nav-link {
+    justify-content: center;
+    padding: var(--space-md);
+  }
+
+  .app-container {
+    margin-left: var(--sidebar-collapsed-width);
+  }
+}
+
+/* Mobile overlay menu */
+.sidebar--mobile-open {
+  width: var(--sidebar-width);
+  box-shadow: var(--shadow-xl);
+}
+
+.sidebar--mobile-open .sidebar__logo span,
+.sidebar--mobile-open .sidebar__nav-link span {
+  display: inline;
 }
 
