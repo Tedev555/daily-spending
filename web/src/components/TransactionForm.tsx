@@ -8,6 +8,7 @@ interface TransactionFormProps {
   onCancel?: () => void;
   transactions: Transaction[];
   accounts?: Account[];
+  isLoading?: boolean;
 }
 
 const categories = {
@@ -34,7 +35,7 @@ const getAllUniqueTags = (transactions: Transaction[]): string[] => {
   return Array.from(allTags).sort();
 };
 
-export default function TransactionForm({ onSubmit, initialTransaction, onCancel, transactions, accounts = [] }: TransactionFormProps) {
+export default function TransactionForm({ onSubmit, initialTransaction, onCancel, transactions, accounts = [], isLoading = false }: TransactionFormProps) {
   const [type, setType] = useState<TransactionType>('spending');
   const [amount, setAmount] = useState('');
   const [description, setDescription] = useState('');
@@ -45,8 +46,11 @@ export default function TransactionForm({ onSubmit, initialTransaction, onCancel
   const [tagInput, setTagInput] = useState('');
   const [tagSuggestions, setTagSuggestions] = useState<string[]>([]);
   const [showSuggestions, setShowSuggestions] = useState(false);
+  const [errors, setErrors] = useState<{ amount?: string; description?: string }>({});
+  const [touched, setTouched] = useState<{ amount?: boolean; description?: boolean }>({});
   const tagInputRef = useRef<HTMLInputElement>(null);
   const suggestionsRef = useRef<HTMLDivElement>(null);
+  const amountInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     if (initialTransaction) {
@@ -63,6 +67,8 @@ export default function TransactionForm({ onSubmit, initialTransaction, onCancel
       setTags(initialTransaction.tags || []);
       setAccountId(initialTransaction.account_id || '');
       setTagInput('');
+      setErrors({});
+      setTouched({});
     } else {
       // Reset form when not editing
       setType('spending');
@@ -73,6 +79,8 @@ export default function TransactionForm({ onSubmit, initialTransaction, onCancel
       setTags([]);
       setAccountId('');
       setTagInput('');
+      setErrors({});
+      setTouched({});
     }
   }, [initialTransaction]);
 
@@ -111,6 +119,34 @@ export default function TransactionForm({ onSubmit, initialTransaction, onCancel
     };
   }, []);
 
+  // Auto-focus amount field when switching transaction type
+  useEffect(() => {
+    if (!initialTransaction && amountInputRef.current) {
+      amountInputRef.current.focus();
+    }
+  }, [type, initialTransaction]);
+
+  const validateAmount = (value: string): string | undefined => {
+    const numAmount = parseFloat(value.replace(/,/g, ''));
+    if (!value || value.trim() === '') {
+      return 'Amount is required';
+    }
+    if (isNaN(numAmount) || numAmount <= 0) {
+      return 'Amount must be greater than 0';
+    }
+    return undefined;
+  };
+
+  const validateDescription = (value: string): string | undefined => {
+    if (!value || value.trim() === '') {
+      return 'Description is required';
+    }
+    if (value.trim().length < 2) {
+      return 'Description must be at least 2 characters';
+    }
+    return undefined;
+  };
+
   const formatAmount = (value: string): string => {
     // Remove all non-digit characters except decimal point
     const numericValue = value.replace(/[^\d.]/g, '');
@@ -137,6 +173,33 @@ export default function TransactionForm({ onSubmit, initialTransaction, onCancel
   const handleAmountChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const formatted = formatAmount(e.target.value);
     setAmount(formatted);
+    
+    if (touched.amount) {
+      const error = validateAmount(formatted);
+      setErrors(prev => ({ ...prev, amount: error }));
+    }
+  };
+
+  const handleAmountBlur = () => {
+    setTouched(prev => ({ ...prev, amount: true }));
+    const error = validateAmount(amount);
+    setErrors(prev => ({ ...prev, amount: error }));
+  };
+
+  const handleDescriptionChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const value = e.target.value;
+    setDescription(value);
+    
+    if (touched.description) {
+      const error = validateDescription(value);
+      setErrors(prev => ({ ...prev, description: error }));
+    }
+  };
+
+  const handleDescriptionBlur = () => {
+    setTouched(prev => ({ ...prev, description: true }));
+    const error = validateDescription(description);
+    setErrors(prev => ({ ...prev, description: error }));
   };
 
   const handleAddTag = (e: React.KeyboardEvent<HTMLInputElement> | React.MouseEvent, tagToAdd?: string) => {
@@ -162,6 +225,21 @@ export default function TransactionForm({ onSubmit, initialTransaction, onCancel
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    
+    // Validate all fields
+    const amountError = validateAmount(amount);
+    const descriptionError = validateDescription(description);
+    
+    setTouched({ amount: true, description: true });
+    setErrors({
+      amount: amountError,
+      description: descriptionError,
+    });
+    
+    if (amountError || descriptionError) {
+      return;
+    }
+    
     const numAmount = parseAmount(amount);
     if (numAmount > 0) {
       // Add any remaining tag input before submitting
@@ -175,6 +253,8 @@ export default function TransactionForm({ onSubmit, initialTransaction, onCancel
     }
   };
 
+  const isFormValid = !errors.amount && !errors.description && amount && description.trim();
+
   return (
     <form onSubmit={handleSubmit} className="transaction-form">
       <div className="form-group">
@@ -184,6 +264,7 @@ export default function TransactionForm({ onSubmit, initialTransaction, onCancel
             type="button"
             className={`type-btn ${type === 'income' ? 'active' : ''}`}
             onClick={() => setType('income')}
+            disabled={isLoading}
           >
             Income
           </button>
@@ -191,6 +272,7 @@ export default function TransactionForm({ onSubmit, initialTransaction, onCancel
             type="button"
             className={`type-btn ${type === 'spending' ? 'active' : ''}`}
             onClick={() => setType('spending')}
+            disabled={isLoading}
           >
             Spending
           </button>
@@ -205,30 +287,48 @@ export default function TransactionForm({ onSubmit, initialTransaction, onCancel
           value={date}
           onChange={(e) => setDate(e.target.value)}
           required
+          disabled={isLoading}
         />
       </div>
 
-      <div className="form-group">
-        <label htmlFor="amount">Amount</label>
-        <input
-          id="amount"
-          type="text"
-          value={amount}
-          onChange={handleAmountChange}
-          placeholder="0.00"
-          required
-        />
+      <div className={`form-group ${errors.amount && touched.amount ? 'has-error' : ''}`}>
+        <label htmlFor="amount">Amount *</label>
+        <div className="amount-input-wrapper">
+          <span className="currency-prefix">$</span>
+          <input
+            ref={amountInputRef}
+            id="amount"
+            type="text"
+            value={amount}
+            onChange={handleAmountChange}
+            onBlur={handleAmountBlur}
+            placeholder="0.00"
+            required
+            disabled={isLoading}
+            className={errors.amount && touched.amount ? 'error' : ''}
+          />
+        </div>
+        {errors.amount && touched.amount && (
+          <span className="error-message">{errors.amount}</span>
+        )}
       </div>
 
-      <div className="form-group">
-        <label htmlFor="description">Description</label>
+      <div className={`form-group ${errors.description && touched.description ? 'has-error' : ''}`}>
+        <label htmlFor="description">Description *</label>
         <input
           id="description"
           type="text"
           value={description}
-          onChange={(e) => setDescription(e.target.value)}
-          placeholder="Enter description (optional)"
+          onChange={handleDescriptionChange}
+          onBlur={handleDescriptionBlur}
+          placeholder="Enter description"
+          required
+          disabled={isLoading}
+          className={errors.description && touched.description ? 'error' : ''}
         />
+        {errors.description && touched.description && (
+          <span className="error-message">{errors.description}</span>
+        )}
       </div>
 
       <div className="form-group">
@@ -237,6 +337,7 @@ export default function TransactionForm({ onSubmit, initialTransaction, onCancel
           id="category"
           value={category}
           onChange={(e) => setCategory(e.target.value)}
+          disabled={isLoading}
         >
           <option value="">Select category</option>
           {categories[type].map((cat) => (
@@ -286,12 +387,13 @@ export default function TransactionForm({ onSubmit, initialTransaction, onCancel
                 }
               }}
               placeholder="Enter tag and press Enter (optional)"
+              disabled={isLoading}
             />
             <button
               type="button"
               className="add-tag-btn"
               onClick={handleAddTag}
-              disabled={!tagInput.trim()}
+              disabled={!tagInput.trim() || isLoading}
             >
               Add
             </button>
@@ -321,6 +423,7 @@ export default function TransactionForm({ onSubmit, initialTransaction, onCancel
                   className="tag-remove"
                   onClick={() => handleRemoveTag(tag)}
                   aria-label={`Remove tag ${tag}`}
+                  disabled={isLoading}
                 >
                   ×
                 </button>
@@ -331,11 +434,24 @@ export default function TransactionForm({ onSubmit, initialTransaction, onCancel
       </div>
 
       <div className="form-actions">
-        <button type="submit" className="submit-btn">
-          {initialTransaction ? 'Update' : `Add ${type === 'income' ? 'Income' : 'Spending'}`}
+        <button 
+          type="submit" 
+          className="submit-btn"
+          disabled={!isFormValid || isLoading}
+        >
+          {isLoading ? (
+            <span className="loading-spinner"></span>
+          ) : (
+            initialTransaction ? 'Update' : `Add ${type === 'income' ? 'Income' : 'Spending'}`
+          )}
         </button>
         {initialTransaction && onCancel && (
-          <button type="button" className="cancel-btn" onClick={onCancel}>
+          <button 
+            type="button" 
+            className="cancel-btn" 
+            onClick={onCancel}
+            disabled={isLoading}
+          >
             Cancel
           </button>
         )}
@@ -343,4 +459,3 @@ export default function TransactionForm({ onSubmit, initialTransaction, onCancel
     </form>
   );
 }
-

@@ -5,7 +5,7 @@ import Sidebar from './components/Sidebar';
 import QuickStats from './components/QuickStats';
 import TransactionForm from './components/TransactionForm';
 import TransactionList from './components/TransactionList';
-import SummaryCard from './components/SummaryCard';
+
 import AccountForm from './components/AccountForm';
 import AccountList from './components/AccountList';
 import InvestmentTransactionForm from './components/InvestmentTransactionForm';
@@ -16,6 +16,7 @@ import CurrencySettings from './components/CurrencySettings';
 import ExchangeRateForm from './components/ExchangeRateForm';
 import ExchangeRateList from './components/ExchangeRateList';
 import DashboardSection from './components/DashboardSection';
+import { useToast, ToastContainer } from './components/Toast';
 
 type View = 'transactions' | 'accounts' | 'investments';
 
@@ -38,6 +39,9 @@ function App() {
   const [error, setError] = useState<string | null>(null);
   const [exchangeRates, setExchangeRates] = useState<ExchangeRate[]>([]);
   const [mainCurrency, setMainCurrency] = useState<string>('USD');
+  const [isSubmitting, setIsSubmitting] = useState(false);
+
+  const { toasts, addToast, removeToast } = useToast();
 
   // Load data on mount
   useEffect(() => {
@@ -115,6 +119,7 @@ function App() {
     accountId?: string
   ) => {
     try {
+      setIsSubmitting(true);
       setError(null);
       const newTransaction = await api.createTransaction({
         type,
@@ -129,12 +134,16 @@ function App() {
       // Reload summary to get updated totals
       const summaryData = await api.getSummary();
       setSummary(summaryData);
+      addToast(`Transaction "${description}" added successfully`, 'success');
     } catch (err) {
       const message = err instanceof ApiError
         ? `Failed to create transaction: ${err.message}`
         : 'Failed to create transaction';
       setError(message);
+      addToast(message, 'error');
       console.error('Error creating transaction:', err);
+    } finally {
+      setIsSubmitting(false);
     }
   };
 
@@ -150,6 +159,7 @@ function App() {
     if (!editingTransaction) return;
 
     try {
+      setIsSubmitting(true);
       setError(null);
       const updatedTransaction = await api.updateTransaction(editingTransaction.id, {
         type,
@@ -165,12 +175,16 @@ function App() {
       // Reload summary to get updated totals
       const summaryData = await api.getSummary();
       setSummary(summaryData);
+      addToast(`Transaction "${description}" updated successfully`, 'success');
     } catch (err) {
       const message = err instanceof ApiError
         ? `Failed to update transaction: ${err.message}`
         : 'Failed to update transaction';
       setError(message);
+      addToast(message, 'error');
       console.error('Error updating transaction:', err);
+    } finally {
+      setIsSubmitting(false);
     }
   };
 
@@ -190,12 +204,21 @@ function App() {
       // Reload summary to get updated totals
       const summaryData = await api.getSummary();
       setSummary(summaryData);
+      addToast('Transaction deleted successfully', 'success');
     } catch (err) {
       const message = err instanceof ApiError
         ? `Failed to delete transaction: ${err.message}`
         : 'Failed to delete transaction';
       setError(message);
+      addToast(message, 'error');
       console.error('Error deleting transaction:', err);
+    }
+  };
+
+  const handleScrollToForm = () => {
+    const formSection = document.querySelector('.form-section');
+    if (formSection) {
+      formSection.scrollIntoView({ behavior: 'smooth' });
     }
   };
 
@@ -321,7 +344,7 @@ function App() {
     const today = new Date().toISOString().split('T')[0];
 
     // Try direct rate: fromCurrency -> toCurrency
-    let rate = exchangeRates
+    const rate = exchangeRates
       .filter(r => {
         const rateDate = r.date.split('T')[0];
         return r.base_currency === fromCurrency &&
@@ -377,6 +400,7 @@ function App() {
   };
 
   // Investment handlers
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const handleCreateInvestmentTransaction = async (data: any) => {
     try {
       setError(null);
@@ -460,6 +484,7 @@ function App() {
                   onCancel={editingTransaction ? handleCancelEdit : undefined}
                   transactions={transactions}
                   accounts={accounts}
+                  isLoading={isSubmitting}
                 />
               </div>
               <div className="list-section">
@@ -467,6 +492,7 @@ function App() {
                   transactions={transactions}
                   onDelete={handleDeleteTransaction}
                   onEdit={handleStartEdit}
+                  onAddTransaction={handleScrollToForm}
                 />
               </div>
             </div>
@@ -574,9 +600,9 @@ function App() {
         )}
       </main>
       </div>
+      <ToastContainer toasts={toasts} removeToast={removeToast} />
     </>
   );
 }
 
 export default App;
-
